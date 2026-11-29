@@ -25,6 +25,7 @@ fn std_modal_contract_is_derived_from_its_lolo() {
     assert!(t.requires.is_empty());
     let expect = [
         ("awaitSave", "boolean"),
+        ("conditionalFields", "Map<string,SExpr>"),
         ("detailPattern", "pattern"),
         ("detailSlot", "slot"),
         ("fieldOverrides", "[ModalFieldOverride]"),
