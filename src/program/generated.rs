@@ -1,14 +1,8 @@
-//! Selecting, rendering and anchoring a shell's generated files (`orb emit ts|py`).
+//! Selecting, rendering and anchoring a shell's generated files (`orb emit ts`).
 
 use crate::orb_json::NodeKind;
 use orbital_core_base::generate::GeneratedFile;
-use orbital_core_base::str_utils::{kebab_to_pascal, to_kebab_case_simple, to_snake_case};
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CodeTarget {
-    Ts,
-    Py,
-}
+use orbital_core_base::str_utils::{kebab_to_pascal, to_kebab_case_simple};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Format {
@@ -79,55 +73,33 @@ impl Section {
         })
     }
 
-    fn matches(&self, file: &GeneratedFile, target: CodeTarget) -> bool {
+    fn matches(&self, file: &GeneratedFile) -> bool {
         let (path, content) = (file.path.as_str(), file.content.as_str());
-        match (self, target) {
-            (Section::All, _) => true,
-            (Section::AllEntities, CodeTarget::Ts) => path.starts_with("packages/shared/"),
-            (Section::AllEntities, CodeTarget::Py) => path.starts_with("entities/"),
-            (Section::Entity(n), CodeTarget::Ts) => {
+        match self {
+            Section::All => true,
+            Section::AllEntities => path.starts_with("packages/shared/"),
+            Section::Entity(n) => {
                 path.starts_with("packages/shared/")
                     && (path.contains(n.as_str())
                         || content.contains(&format!("interface {n} "))
                         || content.contains(&format!("interface {n}{{")))
             }
-            (Section::Entity(n), CodeTarget::Py) => {
-                path.starts_with("entities/")
-                    && (path.contains(n.as_str()) || content.contains(&format!("class {n}")))
-            }
-            (Section::AllTraits, CodeTarget::Ts) => {
+            Section::AllTraits => {
                 path.contains("/traits/") || path.starts_with("packages/server/src/routes/")
             }
-            (Section::AllTraits, CodeTarget::Py) => {
-                path.starts_with("traits/") || path.starts_with("routes/")
-            }
-            (Section::Trait(n), CodeTarget::Ts) => {
+            Section::Trait(n) => {
                 path.contains(&format!("/traits/use{n}"))
                     || path.contains(&format!("/traits/{n}"))
                     || path.contains(&format!("/routes/{}", to_kebab_case_simple(n)))
             }
-            (Section::Trait(n), CodeTarget::Py) => {
-                let snake = to_snake_case(n);
-                path == format!("traits/{snake}.py") || path == format!("routes/{snake}.py")
-            }
-            (Section::AllPages, CodeTarget::Ts) => {
+            Section::AllPages => {
                 path.starts_with("packages/client/src/features/")
             }
-            (Section::Page(n), CodeTarget::Ts) => {
+            Section::Page(n) => {
                 path.starts_with(&format!("packages/client/src/features/{n}"))
             }
-            (Section::AllPages | Section::Page(_), CodeTarget::Py) => false,
-            (Section::AllServices, CodeTarget::Ts) => path.contains("/services/"),
-            (Section::AllServices, CodeTarget::Py) => {
-                path.starts_with("services/") || path.contains("service")
-            }
-            (Section::Service(n), CodeTarget::Ts) => {
-                path.contains("/services/") && path.contains(n.as_str())
-            }
-            (Section::Service(n), CodeTarget::Py) => {
-                path.contains("service")
-                    && (path.contains(n.as_str()) || content.contains(n.as_str()))
-            }
+            Section::AllServices => path.contains("/services/"),
+            Section::Service(n) => path.contains("/services/") && path.contains(n.as_str()),
         }
     }
 }
@@ -157,26 +129,19 @@ impl Only {
             .collect()
     }
 
-    fn matches(self, file: &GeneratedFile, target: CodeTarget) -> bool {
+    fn matches(self, file: &GeneratedFile) -> bool {
         let p = file.path.as_str();
-        match (self, target) {
-            (Only::Entities, CodeTarget::Ts) => p.starts_with("packages/shared/"),
-            (Only::Entities, CodeTarget::Py) => p.starts_with("entities/"),
-            (Only::Traits, CodeTarget::Ts) => {
-                p.contains("/traits/") || p.starts_with("packages/server/src/routes/")
-            }
-            (Only::Traits, CodeTarget::Py) => p.starts_with("traits/") || p.starts_with("routes/"),
-            (Only::Pages, CodeTarget::Ts) => p.starts_with("packages/client/src/features/"),
-            (Only::Hooks, CodeTarget::Ts) => p.contains("/hooks/"),
-            (Only::Components, CodeTarget::Ts) => p.contains("/components/"),
-            (Only::Routes, CodeTarget::Ts) => p.starts_with("packages/server/src/routes/"),
-            (Only::Routes, CodeTarget::Py) => p.starts_with("routes/"),
-            (Only::Services, _) => p.contains("service"),
-            (Only::Tests, CodeTarget::Ts) => {
+        match self {
+            Only::Entities => p.starts_with("packages/shared/"),
+            Only::Traits => p.contains("/traits/") || p.starts_with("packages/server/src/routes/"),
+            Only::Pages => p.starts_with("packages/client/src/features/"),
+            Only::Hooks => p.contains("/hooks/"),
+            Only::Components => p.contains("/components/"),
+            Only::Routes => p.starts_with("packages/server/src/routes/"),
+            Only::Services => p.contains("service"),
+            Only::Tests => {
                 p.contains("__tests__") || p.ends_with(".test.tsx") || p.ends_with(".test.ts")
             }
-            (Only::Tests, CodeTarget::Py) => p.starts_with("tests/") || p.starts_with("test_"),
-            (Only::Pages | Only::Hooks | Only::Components, CodeTarget::Py) => false,
         }
     }
 }
@@ -186,12 +151,11 @@ pub fn select<'a>(
     files: &'a [GeneratedFile],
     section: &Section,
     only: Option<&[Only]>,
-    target: CodeTarget,
 ) -> Vec<&'a GeneratedFile> {
     files
         .iter()
-        .filter(|f| section.matches(f, target))
-        .filter(|f| only.is_none_or(|kinds| kinds.iter().any(|k| k.matches(f, target))))
+        .filter(|f| section.matches(f))
+        .filter(|f| only.is_none_or(|kinds| kinds.iter().any(|k| k.matches(f))))
         .collect()
 }
 
@@ -206,7 +170,6 @@ fn with_newline(out: &mut String, content: &str) {
 pub fn render(
     files: &[&GeneratedFile],
     format: Format,
-    target: CodeTarget,
 ) -> Result<String, serde_json::Error> {
     let mut out = String::new();
     match format {
@@ -220,13 +183,8 @@ pub fn render(
             }
         }
         Format::Markdown => {
-            let lang = if target == CodeTarget::Ts {
-                "typescript"
-            } else {
-                "python"
-            };
             for f in files {
-                out.push_str(&format!("### `{}`\n\n```{lang}\n", f.path));
+                out.push_str(&format!("### `{}`\n\n```typescript\n", f.path));
                 with_newline(&mut out, &f.content);
                 out.push_str("```\n\n");
             }
@@ -259,75 +217,39 @@ fn first_ident_after(content: &str, needle: &str) -> Option<String> {
     (end > 0).then(|| rest[..end].to_string())
 }
 
-fn snake_to_pascal(s: &str) -> String {
-    s.split('_')
-        .filter(|p| !p.is_empty())
-        .map(|p| p[..1].to_uppercase() + &p[1..])
-        .collect()
-}
-
 /// The program node a generated file stands for, by the shell's path layout; `None` for shared scaffolding.
-pub fn anchor(file: &GeneratedFile, target: CodeTarget) -> Option<(NodeKind, String)> {
+pub fn anchor(file: &GeneratedFile) -> Option<(NodeKind, String)> {
     let (path, content) = (file.path.as_str(), file.content.as_str());
-    match target {
-        CodeTarget::Ts => {
-            if let Some(n) = between(path, "/hooks/traits/use", &["Logic.tsx", "Logic.ts"]) {
-                return Some((NodeKind::Trait, n));
-            }
-            if let Some(n) = between(path, "/hooks/traits/use", &[".tsx", ".ts"]) {
-                if !n.starts_with("Orbital") && n != "index" {
-                    return Some((NodeKind::Trait, n));
-                }
-            }
-            if let Some(n) = between(path, "/components/traits/", &["View.tsx", "View.ts"]) {
-                return Some((NodeKind::Trait, n));
-            }
-            if let Some(stem) = path
-                .strip_prefix("packages/server/src/routes/")
-                .and_then(|p| p.strip_suffix(".ts"))
-            {
-                if stem != "index" && !stem.is_empty() {
-                    return Some((NodeKind::Trait, kebab_to_pascal(stem)));
-                }
-            }
-            if let Some((name, _)) = path
-                .strip_prefix("packages/client/src/features/")
-                .and_then(|r| r.split_once('/'))
-            {
-                return Some((NodeKind::Page, format!("/{}", name.replace('_', "/"))));
-            }
-            if path.starts_with("packages/shared/") {
-                return first_ident_after(content, "export interface ")
-                    .map(|n| (NodeKind::Entity, n));
-            }
-            None
-        }
-        CodeTarget::Py => {
-            for dir in ["traits/", "routes/"] {
-                if let Some(stem) = path.strip_prefix(dir).and_then(|p| p.strip_suffix(".py")) {
-                    if stem != "__init__" && !stem.is_empty() {
-                        return Some((NodeKind::Trait, snake_to_pascal(stem)));
-                    }
-                }
-            }
-            if path == "entities/__init__.py" {
-                let mut pos = 0;
-                while let Some(idx) = content[pos..].find("class ") {
-                    let at = pos + idx;
-                    if let Some(name) = first_ident_after(&content[at..], "class ") {
-                        if !name.ends_with("State")
-                            && !name.ends_with("Event")
-                            && content[at..].contains("BaseModel")
-                        {
-                            return Some((NodeKind::Entity, name));
-                        }
-                    }
-                    pos = at + 6;
-                }
-            }
-            None
+    if let Some(n) = between(path, "/hooks/traits/use", &["Logic.tsx", "Logic.ts"]) {
+        return Some((NodeKind::Trait, n));
+    }
+    if let Some(n) = between(path, "/hooks/traits/use", &[".tsx", ".ts"]) {
+        if !n.starts_with("Orbital") && n != "index" {
+            return Some((NodeKind::Trait, n));
         }
     }
+    if let Some(n) = between(path, "/components/traits/", &["View.tsx", "View.ts"]) {
+        return Some((NodeKind::Trait, n));
+    }
+    if let Some(stem) = path
+        .strip_prefix("packages/server/src/routes/")
+        .and_then(|p| p.strip_suffix(".ts"))
+    {
+        if stem != "index" && !stem.is_empty() {
+            return Some((NodeKind::Trait, kebab_to_pascal(stem)));
+        }
+    }
+    if let Some((name, _)) = path
+        .strip_prefix("packages/client/src/features/")
+        .and_then(|r| r.split_once('/'))
+    {
+        return Some((NodeKind::Page, format!("/{}", name.replace('_', "/"))));
+    }
+    if path.starts_with("packages/shared/") {
+        return first_ident_after(content, "export interface ")
+            .map(|n| (NodeKind::Entity, n));
+    }
+    None
 }
 
 #[cfg(test)]
@@ -349,7 +271,7 @@ mod tests {
     fn section_and_only_select_by_the_shell_layout_and_a_control_selects_nothing() {
         let f = files();
         let names = |s: Section, o: Option<&[Only]>| {
-            select(&f, &s, o, CodeTarget::Ts)
+            select(&f, &s, o)
                 .iter()
                 .map(|x| x.path.clone())
                 .collect::<Vec<_>>()
@@ -382,24 +304,19 @@ mod tests {
     fn anchors_name_the_node_a_file_stands_for() {
         let f = files();
         assert_eq!(
-            anchor(&f[0], CodeTarget::Ts),
+            anchor(&f[0]),
             Some((NodeKind::Entity, "ModalRecord".into()))
         );
         assert_eq!(
-            anchor(&f[1], CodeTarget::Ts),
+            anchor(&f[1]),
             Some((NodeKind::Trait, "Foo".into()))
         );
         assert_eq!(
-            anchor(&f[2], CodeTarget::Ts),
-            Some((NodeKind::Trait, "ModalRecordModal".into()))
-        );
-        let py = GeneratedFile::new("traits/modal_record_modal.py", "");
-        assert_eq!(
-            anchor(&py, CodeTarget::Py),
+            anchor(&f[2]),
             Some((NodeKind::Trait, "ModalRecordModal".into()))
         );
         assert_eq!(
-            anchor(&GeneratedFile::new("index.ts", ""), CodeTarget::Ts),
+            anchor(&GeneratedFile::new("index.ts", "")),
             None
         );
     }
@@ -409,7 +326,7 @@ mod tests {
         let f = files();
         let refs: Vec<&GeneratedFile> = f.iter().collect();
         let outs: Vec<String> = [Format::Stream, Format::Markdown, Format::Json, Format::Raw]
-            .map(|x| render(&refs, x, CodeTarget::Ts).unwrap())
+            .map(|x| render(&refs, x).unwrap())
             .into();
         assert!(
             outs[0].contains("// ───── packages/shared")
