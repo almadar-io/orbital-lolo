@@ -120,7 +120,7 @@ impl Parser {
         let allow: &[&str] = if matches!(persistence, Some(Persistence::Runtime)) {
             RUNTIME_ENTITY_ALLOWED
         } else {
-            &[]
+            super::ENTITY_ALLOWED
         };
         for f in &fields {
             if let Some(ty_name) = type_expr_config_only_type_allowing(&f.type_expr, allow) {

@@ -142,3 +142,38 @@ fn control_a_runtime_entity_still_refuses_event_through_a_record() {
     let msg = lower_err(&program("steps : [Step] = []", "label : string = \"x\"", "@config.label"));
     assert!(msg.contains("ELOLO_CONFIG_TYPE_FORBIDDEN_IN_ENTITY"), "{msg}");
 }
+
+// Owner ruling 2026-12-01: an entity field typed `@user` is a relation to the program's identity entity, so a
+// substrate atom can scope rows to their owner without declaring an identity entity of its own.
+#[test]
+fn an_entity_field_typed_user_lowers_to_an_identity_relation() {
+    let src = r#"
+orbital Notes {
+  entity Note [persistent: notes] {
+    id : string!
+    ownerId : @user!
+  }
+
+  trait Lister -> Note {
+    state idle {
+      INIT -> idle
+    }
+  }
+}
+"#;
+    let schema = parse_and_lower_str(src).expect("lowers");
+    let json = serde_json::to_value(&schema).unwrap();
+    let fields = &json["orbitals"][0]["entity"]["fields"];
+    let owner = fields.as_array().unwrap().iter().find(|f| f["name"] == "ownerId").expect("ownerId");
+    assert_eq!(owner["type"], "relation", "{owner}");
+    assert_eq!(owner["relation"]["entity"], "@user", "{owner}");
+}
+
+#[test]
+fn control_event_stays_refused_on_an_entity_field() {
+    let msg = parse_and_lower_str(&program("next : event", "label : string = \"x\"", "@config.label"))
+        .err()
+        .expect("refused")
+        .to_string();
+    assert!(msg.contains("ELOLO_CONFIG_TYPE_FORBIDDEN_IN_ENTITY"), "{msg}");
+}
