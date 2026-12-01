@@ -90,15 +90,21 @@ fn waiver_pairs(w: Option<&orbital_core_base::schema::AccessWaivers>) -> Vec<(St
         return Vec::new();
     };
     [
-        ("read", &w.read),
-        ("read server", &w.read_server),
-        ("create", &w.create),
-        ("create server", &w.create_server),
-        ("update", &w.update),
-        ("delete", &w.delete),
+        ("read", w.read.as_deref()),
+        ("read server", w.read_server.as_deref()),
+        ("create", w.create.as_deref()),
+        ("create server", w.create_server.as_deref()),
+        ("update", w.update.as_deref()),
+        ("delete", w.delete.as_deref()),
     ]
     .into_iter()
-    .filter_map(|(op, reason)| reason.as_ref().map(|r| (op.to_string(), r.clone())))
+    .filter_map(|(op, reason)| reason.map(|r| (op.to_string(), r.to_string())))
+    .chain(
+        [("create anyone", w.create_anyone), ("update anyone", w.update_anyone), ("delete anyone", w.delete_anyone)]
+            .into_iter()
+            .filter(|(_, open)| *open)
+            .map(|(op, _)| (op.to_string(), String::new())),
+    )
     .collect()
 }
 

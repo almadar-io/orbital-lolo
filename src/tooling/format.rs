@@ -2078,6 +2078,13 @@ impl Formatter {
                 self.output.push('"');
                 self.write_newline();
             }
+            if waivers.iter().any(|(op, _)| *op == format!("{sigil} anyone")) {
+                self.write_indent();
+                self.output.push('@');
+                self.output.push_str(sigil);
+                self.output.push_str(" anyone");
+                self.write_newline();
+            }
             if let Some(expr) = expr {
                 self.write_indent();
                 self.output.push('@');

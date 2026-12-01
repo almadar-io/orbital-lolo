@@ -568,7 +568,7 @@ pub struct ExpectedAccess {
     pub create_policy: Option<SExpression>,
     pub update_policy: Option<SExpression>,
     pub delete_policy: Option<SExpression>,
-    /// `@<op> none "<reason>"` waivers, as `(op, reason)`.
+    /// `@<op> none "<reason>"`, `@<op> server "<reason>"` and `@<op> anyone` (reason empty), as `(op, reason)`.
     pub access_waivers: Vec<(String, String)>,
 }
 
@@ -692,7 +692,12 @@ pub struct Entity {
     /// `@<op> none "<reason>"` — a DECLARED omission, keyed by op name
     /// (`read`/`create`/`update`/`delete`) with the author's stated reason.
     /// Behaves exactly like leaving the directive out; it exists so a lint can
-    /// tell a considered omission from a forgotten one.
+    /// tell a considered omission from a forgotten one. Also `@read server "<reason>"` and
+    /// `@create server "<reason>"` (only the program reads or creates), and `@create anyone`, `@update anyone`,
+    /// `@delete anyone` (no reason; keyed `"<op> anyone"`): every viewer, the anonymous one included, may make that
+    /// write. In a program that declares an `[identity]` entity, `anyone` is the only line that lets a signed-out
+    /// viewer's own step write (EXEC-FIELD-4); a predicate, `none` or an omitted directive refuses it. `@read anyone`
+    /// is refused (ELOLO_READ_ANYONE).
     pub access_waivers: Vec<(String, String)>,
     /// `@invariant <expr>` lines: propositions every stored row satisfies, proved by `orb validate`.
     pub invariants: Vec<SExpression>,
