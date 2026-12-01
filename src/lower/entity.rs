@@ -27,7 +27,7 @@ pub(crate) fn lower_entity(
     let allow: &[&str] = if matches!(entity.persistence, Some(Persistence::Runtime)) {
         crate::parser::RUNTIME_ENTITY_ALLOWED
     } else {
-        &[]
+        crate::parser::ENTITY_ALLOWED
     };
     for f in &entity.fields {
         fields.push(lower_field(f, aliases, entity_names, allow)?);
@@ -268,6 +268,17 @@ pub(crate) fn lower_field(
     // string + values list), entity references (lower to a Relation field with
     // cardinality), or struct aliases (lower to inline object schema).
     let mut shape = lower_source_field(&f.type_expr, aliases, entity_names, &[])?;
+    if matches!(f.type_expr.peel(), TypeExpr::ExpectedIdentityRow) {
+        shape.field_type = FieldType::Relation;
+        shape.relation = Some(Box::new(RelationDefinition {
+            entity: "@user".to_string(),
+            entity_id: None,
+            cardinality: None,
+            on_delete: None,
+            display: None,
+        }));
+        shape.properties = None;
+    }
     if let Some(display) = &f.display {
         match shape.relation.as_mut() {
             Some(relation) => relation.display = Some(display.clone()),

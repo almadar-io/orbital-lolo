@@ -1516,9 +1516,10 @@ impl Parser {
                         "motion" => maps.motion = entries,
                         "diagram" => maps.diagram = entries,
                         "scene" => maps.scene = entries,
+                        "density" => maps.density = entries,
                         _ => return Err(ParseError::UnexpectedToken {
                             expected:
-                                "a token category: colors, radii, spacing, typography, shadows, typeScale, geometry, elevation, surface, motion, diagram, or scene"
+                                "a token category: colors, radii, spacing, typography, shadows, typeScale, geometry, elevation, surface, motion, diagram, scene, or density"
                                     .to_string(),
                             got: cat,
                             span: cat_span,
@@ -1528,7 +1529,7 @@ impl Parser {
                 other => {
                     return Err(ParseError::UnexpectedToken {
                         expected:
-                            "a token category (colors, radii, spacing, typography, shadows, typeScale, geometry, elevation, surface, motion, diagram, scene) or }"
+                            "a token category (colors, radii, spacing, typography, shadows, typeScale, geometry, elevation, surface, motion, diagram, scene, density) or }"
                                 .to_string(),
                         got: format!("{:?}", other),
                         span: self.peek_span(),
@@ -2200,7 +2201,11 @@ pub(crate) fn type_expr_config_only_type(t: &TypeExpr) -> Option<&'static str> {
 
 /// Config-only types that a runtime (never persisted) entity may hold: `SExpr` (owner ruling
 /// 2026-10-13 — a played scene records `EffectTrace.args : SExpr[]`).
-pub(crate) const RUNTIME_ENTITY_ALLOWED: &[&str] = &["SExpr"];
+pub(crate) const RUNTIME_ENTITY_ALLOWED: &[&str] = &["SExpr", "@user"];
+
+/// Config-only types any entity may hold: `@user`, a relation to the program's identity entity (owner ruling
+/// 2026-12-01), so a substrate atom can type an owner field without naming an identity entity of its own.
+pub(crate) const ENTITY_ALLOWED: &[&str] = &["@user"];
 
 /// [`type_expr_config_only_type`] with some brands allowed.
 pub(crate) fn type_expr_config_only_type_allowing(

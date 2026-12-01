@@ -121,7 +121,11 @@ fn check_effect(
     let SExpression::String(action) = arr.get(1)? else {
         return None;
     };
-    let produced = success_payload(op, CallVariant::PersistAction(action.as_str()));
+    let produced = if orbital_core_base::emit_contract::persist_declares_before(arr.as_slice()) {
+        success_payload(op, CallVariant::PersistBefore(action.as_str()))
+    } else {
+        success_payload(op, CallVariant::PersistAction(action.as_str()))
+    };
     if !matches!(produced, ProducedPayload::EntityRow) {
         return None;
     }

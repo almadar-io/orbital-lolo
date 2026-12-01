@@ -34,7 +34,7 @@ fn typed_axis(v: Option<&Value>, axis: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-const AUTHORABLE: [&str; 13] = [
+const AUTHORABLE: [&str; 14] = [
     "colors",
     "radii",
     "spacing",
@@ -47,6 +47,7 @@ const AUTHORABLE: [&str; 13] = [
     "motion",
     "diagram",
     "scene",
+    "density",
     "displayName",
 ];
 
@@ -76,6 +77,7 @@ fn token_maps(v: &Value) -> Result<ThemeTokenMaps, UnlowerError> {
         motion,
         diagram: typed_axis(v.get("diagram"), "diagram"),
         scene: typed_axis(v.get("scene"), "scene"),
+        density: typed_axis(v.get("density"), "density"),
     })
 }
 

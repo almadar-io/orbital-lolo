@@ -145,11 +145,13 @@ pub struct ThemeTokenMaps {
     pub motion: Vec<(String, String)>,
     pub diagram: Vec<(String, String)>,
     pub scene: Vec<(String, String)>,
+    pub density: Vec<(String, String)>,
 }
 
 /// The `.lolo`-authorable flat string keys of each typed theme axis — the
 /// camelCase wire names of the matching `orbital_core::schema::*Tokens` fields.
-pub const THEME_TYPED_AXIS_KEYS: [(&str, &[&str]); 7] = [
+pub const THEME_TYPED_AXIS_KEYS: [(&str, &[&str]); 8] = [
+    ("density", &["buttonHeightSm", "buttonHeightMd", "buttonHeightLg", "inputHeightSm", "inputHeightMd", "inputHeightLg", "rowHeightCompact", "rowHeightNormal", "rowHeightSpacious", "cardPaddingSm", "cardPaddingMd", "cardPaddingLg", "dialogPadding", "sectionGap"]),
     (
         "typeScale",
         &[

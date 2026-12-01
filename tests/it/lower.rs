@@ -2267,3 +2267,22 @@ fn edge_a_lifecycle_name_outside_a_listens_head_is_not_a_value() {
     let src = mount_listen_program("$MOUNT -> SEED_PAGE").replace("INIT -> idle\n", "INIT -> idle\n        (set @entity.id $MOUNT)\n");
     assert!(parse_and_lower_str(&src).is_err());
 }
+
+// G-CROSS-907: an app theme tightens control and row heights, not just its spacing scale.
+#[test]
+fn inline_theme_density_category_lowers_into_density_tokens() {
+    let src = "orbital Foo {\n  entity Bar {\n    id : string!\n  }\n  theme {\n    name: \"compact\"\n    tokens {\n      density {\n        buttonHeightMd: \"32px\"\n        rowHeightNormal: \"36px\"\n      }\n    }\n  }\n  page \"/\" -> Foo\n}";
+    let schema = parse_and_lower_str(src).expect("lowers");
+    let json = serde_json::to_value(&schema).unwrap();
+    let density = &json["orbitals"][0]["theme"]["tokens"]["density"];
+    assert_eq!(density["buttonHeightMd"], "32px");
+    assert_eq!(density["rowHeightNormal"], "36px");
+    assert!(density["inputHeightMd"].is_null(), "control: an unset height stays unset");
+}
+
+#[test]
+fn edge_an_unknown_density_key_is_refused() {
+    let src = "orbital Foo {\n  entity Bar {\n    id : string!\n  }\n  theme {\n    name: \"compact\"\n    tokens {\n      density {\n        buttonSize: \"32px\"\n      }\n    }\n  }\n  page \"/\" -> Foo\n}";
+    let err = parse_and_lower_str(src).err().expect("refused").to_string();
+    assert!(err.contains("density"), "{err}");
+}

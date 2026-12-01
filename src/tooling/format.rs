@@ -37,6 +37,7 @@ fn theme_maps_empty(maps: &ThemeTokenMaps) -> bool {
         && maps.elevation.is_empty()
         && maps.surface.is_empty()
         && maps.motion.is_empty()
+        && maps.density.is_empty()
         && maps.diagram.is_empty()
         && maps.scene.is_empty()
 }
@@ -798,7 +799,7 @@ impl Formatter {
         self.output.push('{');
         self.write_newline();
         self.indent();
-        let categories: [(&str, &[(String, String)]); 12] = [
+        let categories: [(&str, &[(String, String)]); 13] = [
             ("colors", &maps.colors),
             ("radii", &maps.radii),
             ("spacing", &maps.spacing),
@@ -809,6 +810,7 @@ impl Formatter {
             ("elevation", &maps.elevation),
             ("surface", &maps.surface),
             ("motion", &maps.motion),
+            ("density", &maps.density),
             ("diagram", &maps.diagram),
             ("scene", &maps.scene),
         ];
