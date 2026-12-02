@@ -170,3 +170,47 @@ mod format_locale {
         assert_eq!(parse_and_lower_str(&printed).expect("lower").format_locale.as_deref(), Some("en-GB"));
     }
 }
+
+/// `signUp: true` in the app header lets the web sign-in page offer creating an account (owner ruling 2026-12-02);
+/// absent, the program is sign-in only.
+mod sign_up {
+    use super::HOME;
+    use orbital_lolo::{format_program, parse_and_lower_str, parse_str};
+
+    fn with(value: &str) -> String {
+        HOME.replace("locales: [en, ar, sl]]", &format!("locales: [en, ar, sl], signUp: {value}]"))
+    }
+
+    #[test]
+    fn a_declared_sign_up_reaches_the_schema() {
+        let schema = parse_and_lower_str(&with("true")).expect("lower");
+        assert!(schema.sign_up);
+        let json = serde_json::to_string(&schema).unwrap();
+        assert!(json.contains(r#""signUp":true"#), "{json}");
+    }
+
+    #[test]
+    fn control_a_program_without_one_is_sign_in_only() {
+        let schema = parse_and_lower_str(HOME).expect("lower");
+        assert!(!schema.sign_up);
+        assert!(!serde_json::to_string(&schema).unwrap().contains("signUp"));
+    }
+
+    #[test]
+    fn control_an_explicit_false_is_sign_in_only() {
+        assert!(!parse_and_lower_str(&with("false")).expect("lower").sign_up);
+    }
+
+    #[test]
+    fn a_value_that_is_no_boolean_is_refused() {
+        let err = parse_and_lower_str(&with("maybe")).expect_err("signUp is true or false");
+        assert!(err.to_string().contains("signUp"), "{err}");
+    }
+
+    #[test]
+    fn the_formatter_keeps_it() {
+        let printed = format_program(&parse_str(&with("true")).expect("parse"));
+        assert!(printed.contains("signUp: true"), "{printed}");
+        assert!(parse_and_lower_str(&printed).expect("lower").sign_up);
+    }
+}

@@ -7,7 +7,9 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
 - **Codes:** new gaps use this repo's prefix `G-ORBITAL-LOLO-`. Take the "Next code" below, then bump it in the same edit. Codes are never reused or renamed.
 - **Close by deleting.** Remove the entry in the same commit as the fix.
 
-Next code: `G-ORBITAL-LOLO-008`
+Next code: `G-ORBITAL-LOLO-009`
+
+- **G-ORBITAL-LOLO-008** [mechanical] — `reference::language_data_export::language_reference_json_is_current` fails at HEAD 2026-12-02: `constructs.json is stale` (the exported language reference no longer matches what the lowerer declares; a peer's language change went in without `LANGUAGE_REFERENCE_WRITE=1`). Found at the P-060 checkpoint (426/427 lib tests pass; P-060's source-map change does not touch constructs). orbital-lolo. Reproduce: `cargo test -p orbital-lolo --lib language_reference_json`; fix by reviewing the diff and regenerating with `LANGUAGE_REFERENCE_WRITE=1`. Prevention rung: (3) the verifiers (the crate suite at the release check). Severity: low. Root cause: one-off.
 
 
 - **G-ORBITAL-LOLO-006** [mechanical] — A named string-union alias is refused as a field type inside an `emits` payload: with `type ProcessVerdictKind = "expected" | "unwanted"`, `FLAG_VERDICT -> external { verdict : ProcessVerdictKind! }` fails `ORB_T_TYPE_KIND_MISMATCH: expected Entity, got Alias`, while the same alias is accepted in a `listens` input payload, an entity field and a record alias, and the inlined union `"expected" | "unwanted"` is accepted in the emit. Seen 2026-11-11 in `almadar-std/ops/atoms/std-process-watch.lolo` (trait `ProcessFlags`), which inlines the union as a workaround. Seen again 2026-11-16 with an alias of `SExpr`: `type GuestClientProgram = SExpr` refused on `GUEST_CLIENT -> external { program : GuestClientProgram! }` in `almadar-std/dev/atoms/std-guest-session.lolo`, which writes `SExpr!` there as the workaround. orbital-lolo. Reproduce: put the alias back on that field and validate. Prevention rung: (1) the `.lolo` type system (one resolution of a named type in every payload position).

@@ -30,6 +30,7 @@ pub(crate) const APP_MODIFIERS: &[&str] = &[
     "themes",
     "locales",
     "formatLocale",
+    "signUp",
     "egress",
     "inbound",
     "store",
@@ -662,6 +663,7 @@ impl Parser {
                 themes: Vec::new(),
                 locales: Vec::new(),
                 format_locale: None,
+                sign_up: false,
                 store: None,
                 egress: Vec::new(),
                 inbound: Vec::new(),
@@ -742,6 +744,7 @@ impl Parser {
         let mut themes = Vec::new();
         let mut locales = Vec::new();
         let mut format_locale = None;
+        let mut sign_up = false;
         let mut store = None;
         let mut egress = Vec::new();
         let mut inbound = Vec::new();
@@ -760,6 +763,7 @@ impl Parser {
                     "themes" => themes = p.parse_theme_items()?,
                     "locales" => locales = p.parse_locale_items()?,
                     "formatLocale" => format_locale = Some(p.parse_format_locale()?),
+                    "signUp" => sign_up = p.parse_option_boolean(key)?,
                     "egress" => egress = p.parse_string_items(key)?,
                     "inbound" => inbound = p.parse_string_items(key)?,
                     "store" => store = Some(p.expect_ident()?),
@@ -837,6 +841,7 @@ impl Parser {
             themes,
             locales,
             format_locale,
+            sign_up,
             store,
             egress,
             inbound,
@@ -1043,6 +1048,23 @@ impl Parser {
     }
 
     /// A canonical identifier value from `allowed` (e.g. `access: public`).
+    /// A `true` / `false` option value; anything else is refused.
+    pub(crate) fn parse_option_boolean(&mut self, key: &str) -> Result<bool, ParseError> {
+        let span = self.peek_span();
+        match self.peek().clone() {
+            TokenKind::Boolean(b) => {
+                self.advance();
+                Ok(b)
+            }
+            _ => Err(ParseError::InvalidOptionValue {
+                code: "ORB_L_OPTION_VALUE",
+                key: key.to_string(),
+                message: "expected `true` or `false`".to_string(),
+                span,
+            }),
+        }
+    }
+
     pub(crate) fn parse_option_word(
         &mut self,
         key: &str,
