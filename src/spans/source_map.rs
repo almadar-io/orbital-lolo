@@ -22,19 +22,40 @@ pub struct SourceRange {
 }
 
 pub fn source_range(source: &str, span: Span) -> Option<SourceRange> {
-    source_range_until(source, span, None)
+    source_range_until(source, None, span, None)
 }
 
 pub fn source_scope_range(source: &str, span: Span) -> Option<SourceRange> {
-    source_range_until(source, span, Some(span.scope_end?))
+    source_range_until(source, None, span, Some(span.scope_end?))
 }
 
-fn source_range_until(source: &str, span: Span, end: Option<(u32, u32)>) -> Option<SourceRange> {
+/// The byte offset each line of a source starts at, so many spans of one source are each walked from their own line.
+pub struct LineStarts(Vec<usize>);
+
+impl LineStarts {
+    pub fn new(source: &str) -> Self {
+        LineStarts(std::iter::once(0).chain(source.match_indices('\n').map(|(at, _)| at + 1)).collect())
+    }
+}
+
+/// [`source_range`] for a source whose [`LineStarts`] are known.
+pub fn source_range_in(source: &str, lines: &LineStarts, span: Span) -> Option<SourceRange> {
+    source_range_until(source, Some(lines), span, None)
+}
+
+/// [`source_scope_range`] for a source whose [`LineStarts`] are known.
+pub fn source_scope_range_in(source: &str, lines: &LineStarts, span: Span) -> Option<SourceRange> {
+    source_range_until(source, Some(lines), span, Some(span.scope_end?))
+}
+
+fn source_range_until(source: &str, lines: Option<&LineStarts>, span: Span, end: Option<(u32, u32)>) -> Option<SourceRange> {
     if span.line == 0 || span.col == 0 {
         return None;
     }
-    let mut chars = source.chars();
-    let mut line = 1;
+    let (mut chars, mut line) = match lines {
+        Some(LineStarts(starts)) => (source.get(*starts.get(span.line as usize - 1)?..)?.chars(), span.line),
+        None => (source.chars(), 1),
+    };
     let mut column = 1;
     while line != span.line || column != span.col {
         let c = chars.next()?;
@@ -204,6 +225,29 @@ mod tests {
             })
         );
         assert_eq!(source_range("x", Span::new(2, 1, 1)), None);
+    }
+
+    #[test]
+    fn a_range_found_from_its_line_start_equals_the_range_walked_from_the_top() {
+        let source = "app a [version: \"1\"]\n\n  tr\u{e9}it T {\n    state s { E -> s }\n  }\nend";
+        let lines = LineStarts::new(source);
+        let mut spans = Vec::new();
+        for (l, text) in source.split('\n').enumerate() {
+            for c in 1..=text.chars().count() as u32 + 1 {
+                for len in [0, 1, 3, 40] {
+                    let mut span = Span::new(l as u32 + 1, c, len);
+                    spans.push(span);
+                    span.scope_end = Some((5, 4));
+                    spans.push(span);
+                }
+            }
+        }
+        spans.push(Span::new(9, 1, 1));
+        spans.push(Span::new(2, 9, 1));
+        for span in spans {
+            assert_eq!(source_range_in(source, &lines, span), source_range(source, span), "{span:?}");
+            assert_eq!(source_scope_range_in(source, &lines, span), source_scope_range(source, span), "{span:?}");
+        }
     }
 
     #[test]
