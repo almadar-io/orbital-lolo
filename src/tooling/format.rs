@@ -327,6 +327,9 @@ impl Formatter {
                 Box::new(move |f: &mut Self| f.write_quoted_string(tag)),
             ));
         }
+        if app.sign_up {
+            entries.push(("signUp", Box::new(move |f: &mut Self| f.output.push_str("true"))));
+        }
         if !app.egress.is_empty() {
             entries.push((
                 "egress",

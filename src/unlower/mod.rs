@@ -215,6 +215,7 @@ pub fn unlower(schema: &OrbitalSchema) -> Result<Program, UnlowerError> {
         themes: schema.themes.iter().flatten().map(theme::theme_decl).collect::<Result<_, _>>()?,
         locales: schema.locales.clone().unwrap_or_default(),
         format_locale: schema.format_locale.clone(),
+        sign_up: schema.sign_up,
         store: schema.store.clone(),
         egress: schema.egress.clone().unwrap_or_default(),
         inbound: schema.inbound.clone().unwrap_or_default(),
