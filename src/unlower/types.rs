@@ -242,6 +242,7 @@ pub(super) fn entity_field(fd: &FieldDefinition) -> Result<EntityField, UnlowerE
         derived: fd.derived.clone(),
         update: fd.update.clone(),
         display: fd.relation.as_ref().and_then(|r| r.display.clone()),
+        on_delete: fd.relation.as_ref().and_then(|r| r.on_delete),
         span: Span::dummy(),
     })
 }

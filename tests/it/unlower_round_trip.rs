@@ -2290,6 +2290,11 @@ fn a_not_found_page_and_a_declared_relation_display_round_trip() {
     assert_round_trips(&source);
 }
 
+#[test]
+fn a_declared_on_delete_round_trips() {
+    assert_round_trips(&probe_program("", "owner : Item @onDelete cascade", ""));
+}
+
 fn lowered_knob(types: &str, config: &str) -> Option<Value> {
     let options = monorepo_options()?;
     let schema = parse_and_lower_str_with(&config_alias_program(types, config), &options).expect("lowers");

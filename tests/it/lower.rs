@@ -1529,6 +1529,37 @@ orbital Probe {{
     }
 
     #[test]
+    fn a_relation_field_declares_what_deleting_its_target_does() {
+        let source = "orbital O {\n  entity Owner [runtime] {\n    id : string!\n  }\n  entity Item [runtime] {\n    id : string!\n    owner : Owner @onDelete cascade\n    keeper : Owner? @onDelete nullify\n    holder : Owner @onDelete restrict\n    plain : Owner\n  }\n}";
+        let on_delete_of = |source: &str, field: &str| {
+            let schema = parse_and_lower_str(source).expect("lowers");
+            let item = schema.orbitals[0].auxiliary_entities.iter().flatten().chain(std::iter::once(&schema.orbitals[0].entity)).filter_map(|e| e.as_inline()).find(|e| e.name == "Item").expect("Item").clone();
+            item.fields.iter().find(|f| f.name.as_deref() == Some(field)).and_then(|f| f.relation.clone()).and_then(|r| r.on_delete)
+        };
+        use orbital_core_base::schema::types::OnDelete;
+        assert_eq!(on_delete_of(source, "owner"), Some(OnDelete::Cascade));
+        assert_eq!(on_delete_of(source, "keeper"), Some(OnDelete::Nullify));
+        assert_eq!(on_delete_of(source, "holder"), Some(OnDelete::Restrict));
+        assert_eq!(on_delete_of(source, "plain"), None, "control: undeclared stays undeclared (restrict where enforced)");
+        let formatted = orbital_lolo::format_program(&orbital_lolo::parse_str(source).expect("parses"));
+        assert!(formatted.contains("owner : Owner @onDelete cascade"), "{formatted}");
+        assert_eq!(on_delete_of(&formatted, "keeper"), Some(OnDelete::Nullify));
+    }
+
+    #[test]
+    fn on_delete_on_a_scalar_or_a_to_many_field_or_with_an_unknown_rule_is_refused() {
+        let scalar = "orbital O {\n  entity Item [runtime] {\n    id : string!\n    note : string @onDelete cascade\n  }\n}";
+        let err = parse_and_lower_str(scalar).expect_err("a scalar references nothing");
+        assert!(err.to_string().contains("ORB_L_ON_DELETE_NOT_A_TO_ONE_RELATION"), "{err}");
+        let many = "orbital O {\n  entity Owner [runtime] {\n    id : string!\n  }\n  entity Item [runtime] {\n    id : string!\n    owners : [Owner] @onDelete cascade\n  }\n}";
+        let err = parse_and_lower_str(many).expect_err("a list of ids has no foreign key");
+        assert!(err.to_string().contains("ORB_L_ON_DELETE_NOT_A_TO_ONE_RELATION"), "{err}");
+        let unknown = "orbital O {\n  entity Owner [runtime] {\n    id : string!\n  }\n  entity Item [runtime] {\n    id : string!\n    owner : Owner @onDelete drop\n  }\n}";
+        let err = parse_and_lower_str(unknown).expect_err("only cascade, nullify or restrict");
+        assert!(err.to_string().contains("ELOLO_ON_DELETE"), "{err}");
+    }
+
+    #[test]
     fn display_on_a_field_that_is_not_a_relation_is_refused() {
         let source = "orbital O {\n  entity Item [runtime] {\n    id : string!\n    note : string @display callsign\n  }\n}";
         let err = parse_and_lower_str(source).expect_err("a scalar has nothing to show by");

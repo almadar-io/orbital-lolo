@@ -1310,6 +1310,14 @@ impl Formatter {
             self.output.push_str(" @display ");
             self.output.push_str(display);
         }
+        if let Some(rule) = field.on_delete {
+            use orbital_core_base::schema::types::OnDelete;
+            self.output.push_str(match rule {
+                OnDelete::Cascade => " @onDelete cascade",
+                OnDelete::Nullify => " @onDelete nullify",
+                OnDelete::Restrict => " @onDelete restrict",
+            });
+        }
         if let Some(def) = &field.default {
             self.output.push_str(" = ");
             self.fmt_sexpr(def);
