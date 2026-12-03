@@ -187,3 +187,39 @@ fn create_server_stands_beside_a_create_predicate_that_governs_viewer_steps() {
         );
     }
 }
+
+/// EXEC-FIELD-4: `@<op> anyone` opens one write to every viewer, the anonymous one included, as a fact of the IR.
+#[test]
+fn anyone_records_an_open_write_apart_from_none_and_from_a_predicate() {
+    let schema = parse_and_lower_str(&entity_source("    @create anyone\n    @update anyone\n    @delete anyone"))
+        .expect("lowers");
+    let reply = ticket_reply(&schema);
+    assert!(reply.create_policy.is_none() && reply.update_policy.is_none() && reply.delete_policy.is_none());
+    let waivers = reply.access_waivers.as_ref().expect("recorded");
+    assert!(waivers.create_anyone && waivers.update_anyone && waivers.delete_anyone, "{waivers:?}");
+    assert_eq!((waivers.create.as_deref(), waivers.update.as_deref(), waivers.delete.as_deref()), (None, None, None));
+}
+
+#[test]
+fn control_none_does_not_open_a_write_to_anyone() {
+    let schema = parse_and_lower_str(&entity_source("    @create none \"the composing program decides\"")).expect("lowers");
+    let waivers = ticket_reply(&schema).access_waivers.as_ref().expect("recorded");
+    assert!(!waivers.create_anyone);
+    assert_eq!(waivers.create.as_deref(), Some("the composing program decides"));
+}
+
+#[test]
+fn anyone_stands_alone_and_is_not_a_read_rule() {
+    let message = |directives: &str| match parse_and_lower_str(&entity_source(directives)) {
+        Ok(_) => panic!("expected a parse error for {directives:?}"),
+        Err(err) => err.to_string(),
+    };
+    assert!(message("    @create anyone\n    @create none \"x\"").contains("ELOLO_DUPLICATE_ACCESS_DIRECTIVE"));
+    assert!(message("    @create (= 1 1)\n    @create anyone").contains("ELOLO_DUPLICATE_ACCESS_DIRECTIVE"));
+    assert!(message("    @create anyone\n    @create server \"r\"").contains("ELOLO_DUPLICATE_ACCESS_DIRECTIVE"));
+    assert!(message("    @update anyone\n    @update anyone").contains("ELOLO_DUPLICATE_ACCESS_DIRECTIVE"));
+    assert!(message("    @read anyone").contains("ELOLO_READ_ANYONE"));
+    assert!(message("    @create anyone \"a reason\"").contains("ELOLO_ANYONE_TAKES_NO_REASON"));
+    parse_and_lower_str(&entity_source("    @create anyone\n    @update (= @user.role \"agent\")"))
+        .expect("control: another operation's directive stands beside it");
+}

@@ -284,6 +284,7 @@ impl Parser {
             let server_pairs_with_predicate = name == "create" && (adding_server || adding_predicate);
             access.access_waivers.iter().any(|(op, _)| {
                 op == name
+                    || *op == format!("{name} anyone")
                     || ((name == "read" || name == "create")
                         && *op == format!("{name} server")
                         && !(server_pairs_with_predicate && adding_predicate))
@@ -324,6 +325,29 @@ impl Parser {
                 return Err(dup_error());
             }
             access.access_waivers.push((format!("{name} server"), reason));
+            return Ok(());
+        }
+        // `@<op> anyone`: every viewer, the anonymous one included, may make this write (EXEC-FIELD-4). A rule of its
+        // own, so it stands alone for its operation and needs no reason.
+        if matches!(self.peek(), TokenKind::Identifier(id) if id == "anyone") {
+            if name == "read" {
+                return Err(ParseError::InvalidType {
+                    span: directive_span,
+                    message: "ELOLO_READ_ANYONE: `anyone` opens a write to the anonymous viewer; who reads is `@read <predicate>`, `@read none \"<reason>\"` or `@read server \"<reason>\"`".to_string(),
+                });
+            }
+            self.advance();
+            if matches!(self.peek(), TokenKind::String(_)) {
+                return Err(ParseError::InvalidType {
+                    span: directive_span,
+                    message: format!("ELOLO_ANYONE_TAKES_NO_REASON: `@{name} anyone` is a rule, not a waiver: write it alone, e.g. `@{name} anyone`"),
+                });
+            }
+            self.expect_newline_or_eof()?;
+            if duplicate_of(access, false, false) {
+                return Err(dup_error());
+            }
+            access.access_waivers.push((format!("{name} anyone"), String::new()));
             return Ok(());
         }
         if matches!(self.peek(), TokenKind::Identifier(id) if id == "none") {

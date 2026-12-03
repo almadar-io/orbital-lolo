@@ -1619,3 +1619,33 @@ fn a_mount_listen_prints_back_as_written_and_unlowers_to_the_same_spelling() {
     assert!(unlowered.contains("$MOUNT -> SEED_PAGE"), "{unlowered}");
     assert!(parse_and_lower_str(&unlowered).is_ok(), "control: the unlowered text lowers again: {unlowered}");
 }
+
+#[test]
+fn an_entity_anyone_directive_formats_and_round_trips() {
+    let source = r#"app test-anyone [version: "1.0.0", description: "Anyone round-trip."]
+orbital FormOrbital {
+  entity Inquiry [persistent: inquiries] {
+    @read none "public"
+    @create anyone
+    @update anyone
+    @delete none "kept as written"
+    id : string!
+  }
+}
+"#;
+    let formatted = format_program(&parse_str(source).expect("parse"));
+    assert!(formatted.contains("    @create anyone\n"), "{formatted}");
+    assert!(formatted.contains("    @update anyone\n"), "{formatted}");
+    let again = format_program(&parse_str(&formatted).expect("reparse"));
+    assert_eq!(again, formatted, "format is stable");
+    let v1 = serde_json::to_value(parse_and_lower_str(source).unwrap()).unwrap();
+    let v2 = serde_json::to_value(parse_and_lower_str(&formatted).unwrap()).unwrap();
+    assert_eq!(v1, v2, "lowering is stable across a reformat");
+    assert_eq!(v1["orbitals"][0]["entity"]["access_waivers"]["create_anyone"], true);
+    assert_eq!(v1["orbitals"][0]["entity"]["access_waivers"]["update_anyone"], true);
+    assert!(v1["orbitals"][0]["entity"]["access_waivers"].get("delete_anyone").is_none(), "an unopened write is not written");
+    let unlowered = schema_to_lolo(&parse_and_lower_str(source).unwrap()).expect("unlowers");
+    assert!(unlowered.contains("@create anyone"), "{unlowered}");
+    let back = serde_json::to_value(parse_and_lower_str(&unlowered).unwrap()).unwrap();
+    assert_eq!(back, v1, "unlower round trip:\n{unlowered}");
+}

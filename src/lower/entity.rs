@@ -114,7 +114,10 @@ pub(crate) fn access_waivers_of(
             "create" => waivers.create = Some(reason.clone()),
             "create server" => waivers.create_server = Some(reason.clone()),
             "update" => waivers.update = Some(reason.clone()),
-            "delete" => waivers.delete = Some(reason.clone()),
+            "delete" => waivers.delete = Some(reason.as_str().into()),
+            "create anyone" => waivers.create_anyone = true,
+            "update anyone" => waivers.update_anyone = true,
+            "delete anyone" => waivers.delete_anyone = true,
             _ => {}
         }
     }

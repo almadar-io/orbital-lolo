@@ -25,8 +25,8 @@ use orbital_lolo::{parse_and_lower_str, LoloError};
 fn wrap_draw_trait(trait_body: &str) -> String {
     format!(
         r#"orbital DrawOrbital {{
-  type DrawShape = {{ type : "draw-shape"!, width : number, height : number }}
-  type DrawText = {{ type : "draw-text"!, text : string }}
+  type DrawShape = {{ type : "draw-shape"!, width : number!, height : number! }}
+  type DrawText = {{ type : "draw-text"!, text : string! }}
   type DrawItem = DrawShape | DrawText
 
   entity DrawState [runtime] {{
