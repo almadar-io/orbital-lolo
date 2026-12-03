@@ -290,6 +290,20 @@ pub(crate) fn lower_field(
             }
         }
     }
+    if let Some(rule) = f.on_delete {
+        match shape.relation.as_mut().filter(|relation| !relation.is_to_many()) {
+            Some(relation) => relation.on_delete = Some(rule),
+            None => {
+                return Err(LowerError::Coded {
+                    code: "ORB_L_ON_DELETE_NOT_A_TO_ONE_RELATION",
+                    message: format!(
+                        "field '{}' declares `@onDelete` but is not a to-one relation: only a field holding one related row's id has a foreign key",
+                        f.name
+                    ),
+                })
+            }
+        }
+    }
     let field = FieldDefinition {
         merged_from: None,
         name: Some(f.name.clone()),

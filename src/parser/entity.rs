@@ -548,6 +548,7 @@ impl Parser {
         let mut derived = None;
         let mut update = None;
         let mut display = None;
+        let mut on_delete = None;
         while let TokenKind::Sigil(raw) = self.peek().clone() {
             let name = self.canon_annotation_sigil(&raw);
             match name.as_str() {
@@ -597,6 +598,22 @@ impl Parser {
                 "display" => {
                     self.advance();
                     display = Some(self.expect_ident()?);
+                }
+                "onDelete" => {
+                    let rule_span = self.peek_span();
+                    self.advance();
+                    use orbital_core_base::schema::types::OnDelete;
+                    on_delete = Some(match self.expect_ident()?.as_str() {
+                        "cascade" => OnDelete::Cascade,
+                        "nullify" => OnDelete::Nullify,
+                        "restrict" => OnDelete::Restrict,
+                        other => {
+                            return Err(ParseError::InvalidType {
+                                span: rule_span,
+                                message: format!("ELOLO_ON_DELETE: `@onDelete {other}` on field '{name}': the rule is cascade, nullify or restrict"),
+                            });
+                        }
+                    });
                 }
                 "description" | "synonyms" | "mock" => {
                     self.advance();
@@ -657,6 +674,7 @@ impl Parser {
             derived,
             update,
             display,
+            on_delete,
             span,
         })
     }

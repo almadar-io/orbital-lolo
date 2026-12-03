@@ -750,6 +750,8 @@ pub struct EntityField {
     pub update: Option<orbital_core_base::schema::FieldUpdate>,
     /// Trailing `@display <field>` annotation on a relation field: the target field a related record is shown by.
     pub display: Option<String>,
+    /// Trailing `@onDelete cascade|nullify|restrict` on a to-one relation field: what deleting the target row does.
+    pub on_delete: Option<orbital_core_base::schema::types::OnDelete>,
     pub span: Span,
 }
 

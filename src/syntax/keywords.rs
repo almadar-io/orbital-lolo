@@ -203,6 +203,7 @@ const ANNOTATIONS: &[&str] = &[
     "index",
     "derived",
     "display",
+    "onDelete",
 ];
 
 /// `entity payload state now config user trait event prevEvents prevStates
