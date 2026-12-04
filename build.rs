@@ -44,7 +44,23 @@ fn field(out: &mut String, name: &str, ty: &str, doc: &str) {
     .unwrap();
 }
 
+/// The language the installed `@almadar/core` of this tree provides (`orbLanguage.version` of the file the workspace's
+/// `ORB_CORE_PACKAGE` names): the newest language this build's grammar reads (G-CROSS-872).
+fn built_language() {
+    println!("cargo:rerun-if-env-changed=ORB_CORE_PACKAGE");
+    let path = std::env::var("ORB_CORE_PACKAGE")
+        .expect("ORB_CORE_PACKAGE names @almadar/core's package.json (orbital-rust/.cargo/config.toml [env])");
+    println!("cargo:rerun-if-changed={path}");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("read {path}: {e}"));
+    let manifest: serde_json::Value = serde_json::from_str(&text).unwrap_or_else(|e| panic!("parse {path}: {e}"));
+    let language = manifest["orbLanguage"]["version"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{path} declares no orbLanguage.version"));
+    println!("cargo:rustc-env=ORB_LANGUAGE_BUILT={language}");
+}
+
 fn main() {
+    built_language();
     println!("cargo:rerun-if-changed={SOURCE}");
     let source = std::fs::read_to_string(SOURCE).expect("read ast.rs");
     let file = syn::parse_file(&source).expect("parse ast.rs");

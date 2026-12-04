@@ -72,6 +72,9 @@ pub struct LowerOptions {
     pub source_path: Option<std::path::PathBuf>,
 }
 
+/// The language of the `@almadar/core` this build was made against; a newer installed language is refused by name.
+pub const LANGUAGE_BUILT: &str = env!("ORB_LANGUAGE_BUILT");
+
 /// Lower an entire `.lolo` program into an `OrbitalSchema` (no identity
 /// stamping — names only). Back-compat entry point; prefer
 /// [`lower_to_orb_with_prior`] when a prior `.orb` is available so ids stay
@@ -151,7 +154,8 @@ pub fn lower_to_orb_with_prior_and_map_with(
     prior: Option<&OrbitalSchema>,
     options: &LowerOptions,
 ) -> Result<(OrbitalSchema, crate::source_map::LoloSourceMap), LowerError> {
-    orbital_core_base::language_data::language_data().map_err(LowerError::LanguageData)?;
+    let data = orbital_core_base::language_data::language_data().map_err(LowerError::LanguageData)?;
+    orbital_core_base::language_data::require_built_language(data, LANGUAGE_BUILT).map_err(LowerError::LanguageData)?;
     let contracts = LoloContracts::load_shared(&options.packages).map_err(|e| match e {
         crate::registry::LoadError::StdNotInstalled => LowerError::BehaviorPackageNotInstalled {
             package: orbital_core_base::behavior_packages::STD_PACKAGE.to_string(),
