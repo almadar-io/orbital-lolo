@@ -84,6 +84,19 @@ pub(crate) fn type_expr_to_config_string(ty: &TypeExpr) -> String {
 /// consumers can tell "no constraint" from "constrained to {a, b, c}".
 /// Unwraps a single layer of `Optional` so `"a" | "b"` and
 /// `?"a" | "b"` both surface their members.
+/// A config knob's closed value set: its own literal union, a lowered union's values, or the value set of the
+/// literal-union alias it names, as a payload field carries it (G-ORBITAL-CORE-322).
+pub(crate) fn config_values(
+    ty: &TypeExpr,
+    lowered_type: &FieldType,
+    lowered_values: Option<Vec<String>>,
+    aliases: &BTreeMap<String, TypeAliasResolved>,
+) -> Option<Vec<String>> {
+    type_expr_to_config_values(ty)
+        .or_else(|| lowered_values.filter(|_| matches!(lowered_type, FieldType::Union)))
+        .or_else(|| super::emit_listen::payload_literal_values(ty, aliases))
+}
+
 pub(crate) fn type_expr_to_config_values(ty: &TypeExpr) -> Option<Vec<String>> {
     match ty {
         TypeExpr::Optional(inner) => type_expr_to_config_values(inner),
@@ -415,8 +428,7 @@ pub(crate) fn lower_config_fields_to_map(
                 type_expr_to_config_string(cf.type_expr.peel()),
                 items,
                 properties,
-                type_expr_to_config_values(cf.type_expr.peel())
-                    .or_else(|| lowered_values.filter(|_| matches!(lowered_type, FieldType::Union))),
+                config_values(cf.type_expr.peel(), &lowered_type, lowered_values, aliases),
                 union,
             )
         };

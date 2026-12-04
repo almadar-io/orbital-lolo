@@ -355,8 +355,7 @@ pub(crate) fn lower_call_site_overrides(
                     synonyms: cf.synonyms.clone(),
                     tier: cf.tier.clone(),
                     union: (matches!(lowered_type, FieldType::Union) && properties.is_some()).then_some(true),
-                    values: type_expr_to_config_values(cf.type_expr.peel())
-                        .or_else(|| lowered_values.filter(|_| matches!(lowered_type, FieldType::Union))),
+                    values: super::type_helpers::config_values(cf.type_expr.peel(), &lowered_type, lowered_values, aliases),
                     items,
                     properties: properties.map(Into::into),
                     required: None,

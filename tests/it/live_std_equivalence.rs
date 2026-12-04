@@ -33,6 +33,8 @@ fn std_modal_contract_is_derived_from_its_lolo() {
         ("icon", "string"),
         ("maxRows", "number"),
         ("mode", "string"),
+        ("relationOptions", "Map<string,SExpr>"),
+        ("relationScopes", "Map<string,string>"),
         ("savedMessage", "string"),
         ("title", "string"),
     ];

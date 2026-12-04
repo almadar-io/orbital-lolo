@@ -382,6 +382,36 @@ orbital W {
     assert!(field.default.is_none());
 }
 
+// A knob typed by a literal-union alias carries the alias's closed value set, as a payload field does: the
+// expectation check compares value sets, and an alias named in another file is the same set (G-ORBITAL-CORE-322).
+#[test]
+fn config_field_typed_by_a_literal_union_alias_carries_its_values() {
+    let source = r#"
+orbital W {
+  type Provider = "openai" | "lmstudio"
+  entity Widget [persistent: widgets] {
+    id : string!
+  }
+  trait WidgetView -> Widget {
+    config {
+      provider : Provider = openai
+    }
+    state idle {
+      LOAD -> idle
+        (render-ui main { type: typography, content: @config.provider })
+    }
+  }
+}
+"#;
+    let schema = parse_and_lower_str(source).expect("lower");
+    let orbital_core_base::schema::TraitReference::Inline(trait_def) = &schema.orbitals[0].traits[0]
+    else {
+        panic!("expected inline trait");
+    };
+    let field = trait_def.config.as_ref().and_then(|c| c.get("provider")).expect("provider config field");
+    assert_eq!(field.values.as_deref(), Some(&["openai".to_string(), "lmstudio".to_string()][..]));
+}
+
 #[test]
 fn config_field_required_with_default() {
     let source = r#"
