@@ -170,6 +170,31 @@ orbital Notes {
 }
 
 #[test]
+fn g_cross_951_an_optional_entity_field_typed_user_lowers_to_an_optional_identity_relation() {
+    let src = r#"
+orbital Notes {
+  entity Note [persistent: notes] {
+    id : string!
+    reviewer : @user? = null
+  }
+
+  trait Lister -> Note {
+    state idle {
+      INIT -> idle
+    }
+  }
+}
+"#;
+    let schema = parse_and_lower_str(src).expect("lowers");
+    let json = serde_json::to_value(&schema).unwrap();
+    let fields = &json["orbitals"][0]["entity"]["fields"];
+    let reviewer = fields.as_array().unwrap().iter().find(|f| f["name"] == "reviewer").expect("reviewer");
+    assert_eq!(reviewer["type"], "relation", "{reviewer}");
+    assert_eq!(reviewer["relation"]["entity"], "@user", "{reviewer}");
+    assert_ne!(reviewer["required"], true, "{reviewer}");
+}
+
+#[test]
 fn control_event_stays_refused_on_an_entity_field() {
     let msg = parse_and_lower_str(&program("next : event", "label : string = \"x\"", "@config.label"))
         .err()

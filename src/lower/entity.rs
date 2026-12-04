@@ -268,7 +268,11 @@ pub(crate) fn lower_field(
     // string + values list), entity references (lower to a Relation field with
     // cardinality), or struct aliases (lower to inline object schema).
     let mut shape = lower_source_field(&f.type_expr, aliases, entity_names, &[])?;
-    if matches!(f.type_expr.peel(), TypeExpr::ExpectedIdentityRow) {
+    let identity = match f.type_expr.peel() {
+        TypeExpr::Optional(inner) => inner.peel(),
+        other => other,
+    };
+    if matches!(identity, TypeExpr::ExpectedIdentityRow) {
         shape.field_type = FieldType::Relation;
         shape.relation = Some(Box::new(RelationDefinition {
             entity: "@user".to_string(),
