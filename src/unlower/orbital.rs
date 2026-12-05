@@ -121,7 +121,7 @@ pub(super) fn entity(
         browser: def.browser,
         retired_words: Vec::new(),
         store: def.store.clone(),
-        instances: def.instances.clone().unwrap_or_default(),
+        instances: def.instances.clone(),
         locale_instances: def.locale_instances.clone().unwrap_or_default(),
         read_policy: def.read_policy.clone(),
         create_policy: def.create_policy.clone(),
