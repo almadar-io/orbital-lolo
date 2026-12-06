@@ -128,6 +128,35 @@ fn g_std_218_read_server_records_its_reason_apart_from_an_open_read_waiver() {
 }
 
 #[test]
+fn read_public_records_its_reason_beside_the_read_predicate() {
+    let schema = parse_and_lower_str(&entity_source(
+        "    @read (or (= @user.role \"agent\") (= (object/get @entity status) \"published\"))\n    @read public \"published tickets are the public board\"",
+    ))
+    .expect("lowers");
+    let reply = ticket_reply(&schema);
+    assert!(reply.read_policy.is_some(), "the predicate is kept as written");
+    let waivers = reply.access_waivers.as_ref().expect("recorded");
+    assert_eq!(waivers.read_public.as_deref(), Some("published tickets are the public board"));
+    assert_eq!(waivers.read, None, "a public arm is not the open-read waiver");
+}
+
+#[test]
+fn read_public_needs_a_reason_and_collides_with_another_read_waiver() {
+    let message = |directives: &str| match parse_and_lower_str(&entity_source(directives)) {
+        Ok(_) => panic!("expected a parse error for {directives:?}"),
+        Err(err) => err.to_string(),
+    };
+    assert!(message("    @read public").contains("ELOLO_ACCESS_WAIVER_NEEDS_REASON"));
+    assert!(message("    @read public \"\"").contains("ELOLO_ACCESS_WAIVER_NEEDS_REASON"));
+    assert!(message("    @read none \"x\"\n    @read public \"r\"").contains("ELOLO_DUPLICATE_ACCESS_DIRECTIVE"));
+    assert!(message("    @read public \"r\"\n    @read public \"s\"").contains("ELOLO_DUPLICATE_ACCESS_DIRECTIVE"));
+    assert!(message("    @read public \"r\"\n    @read none \"x\"").contains("ELOLO_DUPLICATE_ACCESS_DIRECTIVE"));
+    assert!(message("    @read public \"r\"\n    @read server \"x\"").contains("ELOLO_DUPLICATE_ACCESS_DIRECTIVE"));
+    parse_and_lower_str(&entity_source("    @read public \"r\"\n    @read (= @user.role \"agent\")"))
+        .expect("control: the predicate may follow the public line");
+}
+
+#[test]
 fn g_std_218_read_server_needs_a_reason_and_collides_with_another_read_directive() {
     assert!(parse_and_lower_str(&entity_source("    @read server")).is_err());
     assert!(parse_and_lower_str(&entity_source("    @read server \"\"")).is_err());

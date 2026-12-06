@@ -284,6 +284,7 @@ impl Parser {
             let server_pairs_with_predicate = name == "create" && (adding_server || adding_predicate);
             access.access_waivers.iter().any(|(op, _)| {
                 op == name
+                    || (name == "read" && op == "read public" && !adding_predicate)
                     || *op == format!("{name} anyone")
                     || ((name == "read" || name == "create")
                         && *op == format!("{name} server")
@@ -325,6 +326,29 @@ impl Parser {
                 return Err(dup_error());
             }
             access.access_waivers.push((format!("{name} server"), reason));
+            return Ok(());
+        }
+        // `@read public "<reason>"`: beside an `@read` predicate, its arms that read no `@user` fact admit the
+        // anonymous viewer on purpose. It changes no evaluation; it states why the open arm is meant.
+        if name == "read" && matches!(self.peek(), TokenKind::Identifier(id) if id == "public") {
+            self.advance();
+            let reason = match self.peek().clone() {
+                TokenKind::String(text) if !text.trim().is_empty() => {
+                    self.advance();
+                    text
+                }
+                _ => {
+                    return Err(ParseError::InvalidType {
+                        span: directive_span,
+                        message: "ELOLO_ACCESS_WAIVER_NEEDS_REASON: `@read public` must state why the predicate's open arm admits every visitor, e.g. `@read public \"published listings are the storefront anyone browses\"`".to_string(),
+                    });
+                }
+            };
+            self.expect_newline_or_eof()?;
+            if access.access_waivers.iter().any(|(op, _)| op == "read" || op == "read server" || op == "read public") {
+                return Err(dup_error());
+            }
+            access.access_waivers.push(("read public".to_string(), reason));
             return Ok(());
         }
         // `@<op> anyone`: every viewer, the anonymous one included, may make this write (EXEC-FIELD-4). A rule of its

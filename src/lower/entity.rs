@@ -111,9 +111,10 @@ pub(crate) fn access_waivers_of(
         match op.as_str() {
             "read" => waivers.read = Some(reason.clone()),
             "read server" => waivers.read_server = Some(reason.clone()),
+            "read public" => waivers.read_public = Some(reason.as_str().into()),
             "create" => waivers.create = Some(reason.clone()),
-            "create server" => waivers.create_server = Some(reason.clone()),
-            "update" => waivers.update = Some(reason.clone()),
+            "create server" => waivers.create_server = Some(reason.as_str().into()),
+            "update" => waivers.update = Some(reason.as_str().into()),
             "delete" => waivers.delete = Some(reason.as_str().into()),
             "create anyone" => waivers.create_anyone = true,
             "update anyone" => waivers.update_anyone = true,

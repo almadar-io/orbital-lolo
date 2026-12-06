@@ -92,6 +92,7 @@ fn waiver_pairs(w: Option<&orbital_core_base::schema::AccessWaivers>) -> Vec<(St
     [
         ("read", w.read.as_deref()),
         ("read server", w.read_server.as_deref()),
+        ("read public", w.read_public.as_deref()),
         ("create", w.create.as_deref()),
         ("create server", w.create_server.as_deref()),
         ("update", w.update.as_deref()),
