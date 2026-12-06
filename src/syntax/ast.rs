@@ -676,7 +676,7 @@ pub struct Entity {
     /// `store: Driver` header tag — the store-driver orbital answering this entity's row asks.
     pub store: Option<String>,
     /// `instances [ { … }, … ]` — written-out rows the entity starts with.
-    pub instances: Vec<orbital_core_base::schema::SObject>,
+    pub instances: Option<Vec<orbital_core_base::schema::SObject>>,
     /// `instances <lang> [ … ]` — the written-out rows for one declared locale.
     pub locale_instances:
         std::collections::BTreeMap<String, Vec<orbital_core_base::schema::SObject>>,

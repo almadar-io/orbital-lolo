@@ -49,7 +49,7 @@ pub(crate) fn lower_entity(
         collection: entity.collection.clone(),
         persistence,
         fields: fields.into(),
-        instances: (!entity.instances.is_empty()).then(|| entity.instances.clone()),
+        instances: entity.instances.clone(),
         shared: entity.shared,
         identity: entity.identity,
         browser: entity.browser,

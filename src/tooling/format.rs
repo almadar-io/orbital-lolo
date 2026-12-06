@@ -2120,6 +2120,11 @@ impl Formatter {
             Some(l) => self.output.push_str(&format!("instances {l} [")),
             None => self.output.push_str("instances ["),
         }
+        if rows.is_empty() {
+            self.output.push(']');
+            self.write_newline();
+            return;
+        }
         self.write_newline();
         self.indent();
         for (i, row) in rows.iter().enumerate() {
@@ -2165,7 +2170,7 @@ impl Formatter {
             || has_access_directives
             || !entity.invariants.is_empty()
             || !entity.indexes.is_empty()
-            || !entity.instances.is_empty()
+            || entity.instances.is_some()
             || !entity.locale_instances.is_empty()
         {
             self.write_newline();
@@ -2210,8 +2215,8 @@ impl Formatter {
                 self.fmt_sexpr(invariant);
                 self.write_newline();
             }
-            if !entity.instances.is_empty() {
-                self.fmt_instance_block(None, &entity.instances);
+            if let Some(rows) = &entity.instances {
+                self.fmt_instance_block(None, rows);
             }
             for (locale, rows) in &entity.locale_instances {
                 self.fmt_instance_block(Some(locale), rows);

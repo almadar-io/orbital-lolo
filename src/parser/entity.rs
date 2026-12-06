@@ -49,7 +49,7 @@ impl Parser {
         let mut access = ExpectedAccess::default();
         let mut invariants = Vec::new();
         let mut indexes = Vec::new();
-        let mut instances: Vec<orbital_core_base::schema::SObject> = Vec::new();
+        let mut instances: Option<Vec<orbital_core_base::schema::SObject>> = None;
         let mut locale_instances: std::collections::BTreeMap<
             String,
             Vec<orbital_core_base::schema::SObject>,
@@ -64,7 +64,7 @@ impl Parser {
                 let block_span = self.peek_span();
                 let seen = match &locale {
                     Some(l) => locale_instances.contains_key(l),
-                    None => !instances.is_empty(),
+                    None => instances.is_some(),
                 };
                 if seen {
                     return Err(ParseError::InvalidType {
@@ -84,7 +84,7 @@ impl Parser {
                     Some(l) => {
                         locale_instances.insert(l, rows);
                     }
-                    None => instances = rows,
+                    None => instances = Some(rows),
                 }
                 self.expect_newline_or_eof()?;
                 continue;

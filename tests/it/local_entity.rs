@@ -217,3 +217,38 @@ fn control_localized_entity_without_the_browser_word_is_not_browser_resident() {
         assert!(!primary(&parse_and_lower_str(source).unwrap()).browser, "{source}");
     }
 }
+
+#[test]
+fn an_explicit_empty_instances_block_lowers_to_an_explicit_empty_list() {
+    let schema = parse_and_lower_str(&program("persistent: invoices", "    instances []")).unwrap();
+    assert_eq!(primary(&schema).instances.as_ref().map(Vec::len), Some(0));
+    let json = serde_json::to_value(&schema).unwrap();
+    assert_eq!(json["orbitals"][0]["entity"]["instances"], serde_json::json!([]));
+}
+
+#[test]
+fn control_no_instances_block_stays_absent_and_rows_stay_rows() {
+    let none = parse_and_lower_str(&program("persistent: invoices", "")).unwrap();
+    assert!(primary(&none).instances.is_none());
+    let json = serde_json::to_value(&none).unwrap();
+    assert!(json["orbitals"][0]["entity"].get("instances").is_none());
+    let rows = parse_and_lower_str(&program("persistent: invoices", ROWS)).unwrap();
+    assert_eq!(primary(&rows).instances.as_ref().map(Vec::len), Some(2));
+}
+
+#[test]
+fn the_formatter_keeps_an_explicit_empty_instances_block() {
+    let source = program("persistent: invoices", "    instances []");
+    let formatted = format_program(&parse_str(&source).unwrap());
+    assert!(formatted.contains("instances []"), "{formatted}");
+    let again = parse_and_lower_str(&formatted).unwrap();
+    assert_eq!(primary(&again).instances.as_ref().map(Vec::len), Some(0));
+}
+
+#[test]
+fn a_duplicate_empty_instances_block_is_a_parse_error() {
+    let err = parse_and_lower_str(&program("persistent: invoices", "    instances []\n    instances []"))
+        .unwrap_err()
+        .to_string();
+    assert!(err.contains("ELOLO_DUPLICATE_INSTANCES"), "{err}");
+}
