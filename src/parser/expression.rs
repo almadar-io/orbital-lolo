@@ -64,6 +64,12 @@ impl Parser {
         let mut items = vec![op];
         // Special case: `(let ((x v) (y w)) body)` — the second arg is a list of bindings.
         let is_let = matches!(items.first(), Some(SExpression::String(s)) if s == "let");
+        if is_let && matches!(self.peek(), TokenKind::LBracket) {
+            return Err(ParseError::InvalidSExpr {
+                message: "`(let [name expr] body)` is not a binding form: a bracket is a data list, so nothing inside it is bound or checked; write `(let ((name expr)) body)`".to_string(),
+                span: self.peek_span(),
+            });
+        }
         let has_let_bindings = is_let && matches!(self.peek(), TokenKind::LParen);
         let is_lambda = matches!(items.first(), Some(SExpression::String(s)) if s == "fn");
         // Both forms open a lexical scope that stays live for the body args
@@ -801,7 +807,8 @@ impl Parser {
         let parsed = self.parse_array_items()?;
         if self.template_depth > 0
             || (orbital_core_eval::lower::recognized_call_head(&parsed).is_none()
-                && !reads_as_dropped_namespace(&parsed))
+                && !reads_as_dropped_namespace(&parsed)
+                && !parsed.operator().is_some_and(orbital_core_eval::lower::is_namespaced_head))
         {
             return Ok(parsed);
         }

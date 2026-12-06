@@ -288,3 +288,17 @@ fn control_a_spaced_payload_sigil_and_a_sigil_after_punctuation_parse() {
     parse_ok("(emit DONE { total: ?count, all: ? })");
     parse_ok("(set @entity.total (+ @entity.total ?))");
 }
+
+#[test]
+fn a_bracket_let_is_refused_naming_the_paren_form() {
+    let err = parse_err("(let [hit (array/len @entity.items)] (set @entity.total @hit))");
+    assert!(
+        err.contains("InvalidSExpr") && err.contains("(let ((name expr)) body)"),
+        "expected the bracket let to be refused naming the paren form, got: {err}"
+    );
+}
+
+#[test]
+fn a_paren_let_still_parses_beside_the_bracket_refusal() {
+    parse_ok("(let ((hit (array/len @entity.items))) (set @entity.total @hit))");
+}

@@ -2843,6 +2843,15 @@ mod tests {
     }
 
     #[test]
+    fn a_bracket_whose_first_string_is_namespaced_is_marked_data() {
+        let src = "orbital O {\n  entity E [runtime] {\n    id : string!\n  }\n  trait T -> E {\n    initial: idle\n    state idle {\n      GO -> idle\n        (set @entity.id (json/stringify [\"almadar-behaviors/workflow\"]))\n        (set @entity.id (json/stringify [\"std/ui\" \"std/io\"]))\n        (set @entity.id (json/stringify [\"plain\"]))\n    }\n    emits { }\n    listens { GO { id : string! } }\n  }\n}\n";
+        let json = serde_json::to_string(&crate::parse_and_lower_str(src).expect("lowers")).unwrap();
+        assert!(json.contains(r#"["list","almadar-behaviors/workflow"]"#), "a one-string list with a namespaced head is a list: {json}");
+        assert!(json.contains(r#"["list","std/ui","std/io"]"#), "a two-string list with a namespaced head is a list: {json}");
+        assert!(json.contains(r#"["plain"]"#), "control: a list whose first string is no namespaced head stays as written");
+    }
+
+    #[test]
     fn a_question_mark_after_a_type_makes_it_nullable() {
         let src = "type Seen = { lastSeen : number?, tags : [string]? , name : string }\norbital O {\n  entity E { id : string!\n    due : number? }\n}";
         let prog = p(src);
