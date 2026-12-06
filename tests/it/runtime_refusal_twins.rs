@@ -47,7 +47,7 @@ fn getenv_program(value_type: &str) -> String {
     )
 }
 
-/// G-CROSS-992: `os/getenv` answers `{ value: { value? } }`; a listener declaring the inner value required is refused
+/// G-CROSS-1029: `os/getenv` answers `{ value: { value? } }`; a listener declaring the inner value required is refused
 /// by the kernel for an unset variable.
 #[test]
 fn a_required_view_of_an_optional_os_answer_is_refused() {
