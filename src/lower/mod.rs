@@ -358,6 +358,17 @@ fn lower_to_orb_names_only(
                     .collect(),
             );
         }
+        // A record it borrows (`expects entity X { … }`) is addressable the same way, by its promised shape.
+        for expectation in &orb.expects {
+            let (name, shape) = match &expectation.kind {
+                ExpectsKind::Entity { name, shape: Some(shape), .. }
+                | ExpectsKind::Identity { name: Some(name), shape: Some(shape) } => (name, shape),
+                _ => continue,
+            };
+            local_entities.entry(name.clone()).or_insert_with(|| {
+                shape.iter().map(|f| (f.name.clone(), f.type_expr.clone(), f.required)).collect()
+            });
+        }
         let orbital_base = format!("orbitals[{orbital_index}]");
         orbitals.push(
             lower_orbital(
