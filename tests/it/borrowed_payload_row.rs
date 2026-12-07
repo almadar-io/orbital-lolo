@@ -8,12 +8,12 @@ fn program(client: &str) -> String {
     format!(
         r#"app fixture [version: "1.0.0", description: "Fixture."]
 orbital Holders {{
-  {client}
-
   entity Holder [persistent: holders] {{
     id : string!
     count : number = 0
   }}
+
+  {client}
 
   trait Sync -> Holder {{
     initial: idle

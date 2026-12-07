@@ -29,7 +29,7 @@ fn std_modal_contract_is_derived_from_its_lolo() {
         ("detailPattern", "pattern"),
         ("detailSlot", "slot"),
         ("fieldOverrides", "[ModalFieldOverride]"),
-        ("fields", "[string]"),
+        ("fields", "[field]"),
         ("icon", "string"),
         ("maxRows", "number"),
         ("mode", "string"),

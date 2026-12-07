@@ -493,6 +493,16 @@ mod tests {
     }
 
     #[test]
+    fn every_core_field_type_is_a_type_keyword() {
+        let missing: Vec<&str> = orbital_core_base::schema::FIELD_TYPE_NAMES
+            .iter()
+            .copied()
+            .filter(|name| !TYPES.contains(name))
+            .collect();
+        assert!(missing.is_empty(), "core field types missing from TYPES: {missing:?}");
+    }
+
+    #[test]
     fn keywords_match_tables() {
         let problems = vocabulary_vs_en_problems();
         assert!(

@@ -728,6 +728,7 @@ impl Parser {
         let open_span = self.peek_span();
         self.expect_kind(&TokenKind::LBrace, "{")?;
         let mut map: orbital_core_base::schema::SObject = orbital_core_base::schema::SObject::new();
+        let mut key_spans: std::collections::HashMap<String, Span> = std::collections::HashMap::new();
         loop {
             self.skip_newlines();
             if matches!(self.peek(), TokenKind::RBrace) {
@@ -743,6 +744,7 @@ impl Parser {
                 });
             }
             // Key: identifier or string.
+            let key_span = self.peek_span();
             let key = match self.peek().clone() {
                 TokenKind::Identifier(s) => {
                     self.advance();
@@ -759,6 +761,16 @@ impl Parser {
                     })
                 }
             };
+            if let Some(first) = key_spans.get(&key) {
+                return Err(ParseError::InvalidSExpr {
+                    message: format!(
+                        "ELOLO_DUPLICATE_RECORD_KEY: key '{key}' is stated twice (first at {}:{}, again at {}:{})",
+                        first.line, first.col, key_span.line, key_span.col
+                    ),
+                    span: key_span,
+                });
+            }
+            key_spans.insert(key.clone(), key_span);
             self.expect_kind(&TokenKind::Colon, ":")?;
             self.pattern_type_value = key == "type";
             let value = self.with_trail_seg(format!(".{key}"), |p| p.parse_sexpr_or_value())?;

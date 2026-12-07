@@ -1211,14 +1211,14 @@ mod payload_wrapper_provenance {
                 r#"app probenest [version: "1.0.0"]
 orbital Probe {{
   type Where = {{ field : field (@entity @config.rowEntity) number!, bound : number! }}
+  entity Item [runtime] {{
+    id : string!
+    total : number = 0
+  }}
   entity Sale [runtime] {{
     id : string!
     amount : number!
     note : string!
-  }}
-  entity Item [runtime] {{
-    id : string!
-    total : number = 0
   }}
   trait Run -> Item {{
     initial: ready
@@ -1259,15 +1259,15 @@ orbital Probe {{
             format!(
                 r#"app relid [version: "1.0.0"]
 orbital StaffOrbital {{
-  entity Staff [persistent: staff] {{
-    id : string!
-    name : string
-  }}
   entity Employee [persistent: employees] {{
     id : string!
     staffAccount : Staff
     name : string = "none"
     owner : string = "none"
+  }}
+  entity Staff [persistent: staff] {{
+    id : string!
+    name : string
   }}
   trait Self -> Employee {{
     initial: loading
@@ -1486,6 +1486,10 @@ orbital Probe {{
             format!(
                 r#"app probeinclude [version: "1.0.0"]
 orbital Probe {{
+  entity Desk [runtime] {{
+    id : string!
+    traderName : string = ""
+  }}
   entity Trader [persistent: traders] {{
     id : string!
     name : string!
@@ -1493,10 +1497,6 @@ orbital Probe {{
   entity Position [persistent: positions] {{
     id : string!
     trader : Trader
-  }}
-  entity Desk [runtime] {{
-    id : string!
-    traderName : string = ""
   }}
   trait Run -> Desk {{
     initial: ready
@@ -1600,15 +1600,15 @@ orbital Probe {{
     fn a_field_whose_value_is_a_knob_named_entity_reads_the_related_row() {
         let source = r#"app keyed [version: "1.0.0"]
     orbital Probe {
-     entity Owner [runtime] {
-      id : string!
-      name : string!
-     }
      entity Item [runtime] {
       id : string!
       owner : Owner
       label : string = "none"
       last : Item @intrinsic
+     }
+     entity Owner [runtime] {
+      id : string!
+      name : string!
      }
      trait Run -> Item {
       initial: ready

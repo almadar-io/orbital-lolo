@@ -931,6 +931,22 @@ fn check_named_payload_ref(
         // A named dictionary (`type Details = Map string (string | number)`) is the same shape the inline
         // `Map` spelling carries in payload position.
         TypeBody::Alias(TypeExpr::Map(..)) => Ok(()),
+        // A finite string set (`type Verdict = "expected" | "unwanted"`) is the same type the inline spelling
+        // carries in payload position.
+        TypeBody::Alias(TypeExpr::Union(parts))
+            if parts.iter().all(|p| matches!(p, TypeExpr::StringLiteral(_))) =>
+        {
+            Ok(())
+        }
+        // An alias of a primitive or of another named type (`type ClientProgram = SExpr`) is as legal as its target.
+        TypeBody::Alias(TypeExpr::Primitive(_) | TypeExpr::SExpr) => Ok(()),
+        TypeBody::Alias(TypeExpr::Named(target)) => check_named_payload_ref(
+            target.as_str(),
+            span,
+            ctx,
+            own_entity_names,
+            trait_type_params,
+        ),
         // A named TYPE union (`type DecisionMatch = string | [float]`) is
         // legal in payload position: the same union authored inline lowers
         // there already (`union_payload_variants`), and an alias must stay
@@ -1610,6 +1626,7 @@ pub fn check_program(program: &Program) -> Result<(), TypeError> {
                 .iter()
                 .chain(orb.extra_entities.iter())
                 .map(|e| e.name.clone())
+                .chain(expected_entity_names(orb).into_iter().map(str::to_string))
                 .collect();
             for emit in &trt.emits {
                 check_emit_payload_types(emit, &ctx, &own_entity_names, &trait_type_params)?;

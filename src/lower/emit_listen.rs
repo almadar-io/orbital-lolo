@@ -334,7 +334,8 @@ pub(crate) fn lower_emit(
             });
         } else if let Some(type_name) = match ty {
             TypeExpr::Named(n)
-                if entities_by_name.contains_key(n) || !crate::types::is_program_type(n) =>
+                if entities_by_name.contains_key(n)
+                    || (!crate::types::is_program_type(n) && !aliases.contains_key(n)) =>
             {
                 Some(n)
             }
@@ -425,7 +426,10 @@ pub(crate) fn lower_emit(
                 });
                 continue;
             }
-            let (field_type, type_when) = lower_match_field_type(ty);
+            let (field_type, type_when) = match enum_alias_payload_type(ty, aliases) {
+                Some(enum_ty) => (enum_ty, None),
+                None => lower_match_field_type(&scalar_alias_target(ty, aliases)),
+            };
             fields.push(PayloadField {
                 nullable: Some(false),
                 additional_properties: None,
@@ -448,7 +452,10 @@ pub(crate) fn lower_emit(
                     field: f.name.clone(),
                 });
             }
-            let (field_type, type_when) = lower_match_field_type(ty);
+            let (field_type, type_when) = match enum_alias_payload_type(ty, aliases) {
+                Some(enum_ty) => (enum_ty, None),
+                None => lower_match_field_type(&scalar_alias_target(ty, aliases)),
+            };
             fields.push(PayloadField {
                 nullable: Some(false),
                 additional_properties: None,
@@ -1356,6 +1363,23 @@ fn strip_optional(ty: &TypeExpr) -> &TypeExpr {
 
 /// An entity field typed by a string-lowering alias (`relation`, `json`, `any`, …) is a `string` in the entity
 /// definition; the payload that copies the field carries the same tag.
+/// An alias of a primitive, of `SExpr` or of another such alias reads as its target in payload position.
+fn scalar_alias_target(ty: &TypeExpr, aliases: &BTreeMap<String, TypeAliasResolved>) -> TypeExpr {
+    let mut current = ty.clone();
+    let mut seen = std::collections::BTreeSet::new();
+    while let TypeExpr::Named(name) = &current {
+        match aliases.get(name) {
+            Some(TypeAliasResolved::Type(target @ (TypeExpr::Primitive(_) | TypeExpr::SExpr | TypeExpr::Named(_)), None))
+                if seen.insert(name.clone()) =>
+            {
+                current = target.clone();
+            }
+            _ => break,
+        }
+    }
+    current
+}
+
 fn string_primitive_alias_as_string(ty: &TypeExpr) -> String {
     match ty {
         TypeExpr::Primitive(name)

@@ -2079,13 +2079,14 @@ impl Formatter {
             ("update", update),
             ("delete", delete),
         ] {
-            // A `server` waiver stands beside a policy (`@create server "…"` with `@create <predicate>`); `none` replaces it.
+            // A `server` or `public` waiver stands beside a policy (`@read public "…"` with `@read true`); `none` replaces it.
             let server = format!("{sigil} server");
-            for (op, reason) in waivers.iter().filter(|(op, _)| *op == server || (expr.is_none() && op == sigil)) {
+            let public = format!("{sigil} public");
+            for (op, reason) in waivers.iter().filter(|(op, _)| *op == server || *op == public || (expr.is_none() && op == sigil)) {
                 self.write_indent();
                 self.output.push('@');
                 self.output.push_str(sigil);
-                self.output.push_str(if op.ends_with(" server") { " server " } else { " none " });
+                self.output.push_str(if op.ends_with(" server") { " server " } else if op.ends_with(" public") { " public " } else { " none " });
                 self.output.push('"');
                 self.output.push_str(&reason.replace('"', "\\\""));
                 self.output.push('"');

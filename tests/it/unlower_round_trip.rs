@@ -2317,3 +2317,25 @@ fn a_config_knob_typed_by_a_union_alias_carries_the_union_variant_names() {
     assert!(literal.get("properties").is_none_or(Value::is_null), "control: a literal enum alias stays an enum: {literal}");
     assert!(literal.get("union").is_none_or(Value::is_null), "control: a string enum is no union: {literal}");
 }
+
+#[test]
+fn a_public_read_waiver_beside_a_read_policy_round_trips() {
+    let Some(options) = monorepo_options() else {
+        return;
+    };
+    let source = r#"app waiver-probe [version: "1.0.0"]
+orbital Board {
+  entity Opening [persistent: openings] {
+    @read true
+    @read public "Openings are the public job board."
+    id : string!
+  }
+  trait Show -> Opening {
+    initial: ready
+    state ready { INIT -> ready }
+  }
+  page "/" as BoardPage -> Show
+}
+"#;
+    round_trip(source, &options).expect("the public read reason survives unlower");
+}

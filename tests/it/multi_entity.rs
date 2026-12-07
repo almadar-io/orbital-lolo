@@ -306,3 +306,33 @@ fn a_read_of_a_field_the_entity_lacks_is_refused_through_the_map() {
         "control: the nested read of a declared field validates: {errors:?}"
     );
 }
+
+#[test]
+fn emit_payload_may_name_an_expected_entity_and_an_undeclared_name_stays_unknown() {
+    let src = |payload: &str| {
+        format!(
+            r#"
+orbital PostOrbital {{
+  entity PostView [runtime] {{
+    id : string!
+  }}
+  expects entity Post {{
+    title : string!
+  }}
+  trait PostTrait -> PostView {{
+    state idle {{ INIT -> idle }}
+    emits {{
+      POST_PICKED {{ row : {payload} }}
+    }}
+  }}
+  page "/posts" -> PostTrait
+}}
+"#
+        )
+    };
+    let program = parse_str(&src("Post")).expect("parse");
+    check_program(&program).expect("an expected entity is a legal single payload type");
+    let program = parse_str(&src("Bogus")).expect("parse");
+    let err = check_program(&program).unwrap_err();
+    assert!(matches!(err, TypeError::UnknownType { .. }), "got {err:?}");
+}

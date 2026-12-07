@@ -630,6 +630,10 @@ fn check_one_set_value(
     let Some((actual_str, value_source)) = resolved else {
         return Ok(());
     };
+    // A trait type parameter is checked as its declared default (the binding a call site does not override).
+    let param_default = |name: &str| t.type_params.iter().find(|p| p.name == name).and_then(|p| p.default.clone());
+    let actual_str = param_default(&actual_str).unwrap_or(actual_str);
+    let declared_str = param_default(&declared_str).unwrap_or(declared_str);
 
     if let (SExpression::Object(_), Some(record)) =
         (value, record_slot(declared, aliases, entity_names))
@@ -653,6 +657,8 @@ fn check_one_set_value(
     let union_members = type_union_member_strs(declared, aliases);
     let accepted = match &union_members {
         _ if declared_str == actual_str => true,
+        // A literal-string union alias holds only strings, so it fits a `string` slot.
+        _ if declared_str == "string" && enum_members_of(&TypeExpr::Named(actual_str.clone()), aliases).is_some() => true,
         Some(members) => members.iter().any(|m| compatible(m, &actual_str)),
         None => compatible(&declared_str, &actual_str),
     };
@@ -3085,5 +3091,56 @@ fn contract_error(error: crate::registry::ContractError) -> LowerError {
             LowerError::AmbiguousBehavior { name: amb.name, package_a: amb.package_a, package_b: amb.package_b }
         }
         crate::registry::ContractError::Unreadable { root, reason } => LowerError::BehaviorSourceUnreadable { root, reason },
+    }
+}
+
+#[cfg(test)]
+mod set_type_param_tests {
+    use crate::lower::lower_to_orb;
+    use crate::parser::parse_str;
+
+    fn lower_with_default(default: &str, value: &str) -> Result<(), crate::error::LowerError> {
+        lower_with_prelude("", default, value)
+    }
+
+    fn lower_with_prelude(prelude: &str, default: &str, value: &str) -> Result<(), crate::error::LowerError> {
+        let src = format!(
+            r#"
+            {prelude}
+            orbital RunOrbital {{
+                entity Run {{
+                    id : string!
+                    head : string = ""
+                }}
+                trait Stepper (s : Type = {default}) -> Run {{
+                    initial: idle
+                    state idle {{
+                        GO -> idle
+                            (set @entity.head @config.target)
+                    }}
+                    config {{
+                        target : s = {value}
+                    }}
+                }}
+            }}
+        "#
+        );
+        let ast = parse_str(&src).expect("parse");
+        lower_to_orb(&ast).map(|_| ()).map_err(|e| e.innermost().clone())
+    }
+
+    #[test]
+    fn a_type_parameter_is_checked_as_its_declared_default_and_a_control_default_of_another_type_is_refused() {
+        lower_with_default("string", "\"done\"").unwrap_or_else(|e| panic!("{e:?}"));
+        match lower_with_default("number", "1") {
+            Err(crate::error::LowerError::SetValueTypeMismatch { actual_type, .. }) => assert_eq!(actual_type, "number"),
+            other => panic!("expected SetValueTypeMismatch, got {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_literal_union_default_fits_a_string_field_and_a_control_number_union_does_not() {
+        lower_with_prelude("type Phase = \"open\" | \"done\"", "Phase", "\"done\"").unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(lower_with_prelude("type Size = number | boolean", "Size", "1").is_err(), "control: a non-string union is refused");
     }
 }

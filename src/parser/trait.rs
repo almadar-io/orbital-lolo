@@ -1884,6 +1884,18 @@ impl Parser {
                 "label" | "description" | "synonyms" | "tier" => sigil_name,
                 _ => break,
             };
+            let seen = match annotation.as_str() {
+                "label" => label.is_some(),
+                "description" => description.is_some(),
+                "synonyms" => synonyms.is_some(),
+                _ => tier.is_some(),
+            };
+            if seen {
+                return Err(ParseError::DuplicateKnobAnnotation {
+                    annotation,
+                    span: self.peek_span(),
+                });
+            }
             self.advance();
             let value = match self.peek().clone() {
                 TokenKind::String(s) => {

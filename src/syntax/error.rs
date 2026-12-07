@@ -158,6 +158,9 @@ pub enum ParseError {
     #[error("`@{annotation}` at {}:{} can't annotate a sourced listen `Source.EVENT -> TRIGGER`; only the local form `EVENT {{ fields }}` takes @description/@synonyms/@tier", span.line, span.col)]
     SourcedListenAnnotation { annotation: String, span: Span },
 
+    #[error("`@{annotation}` at {}:{} is stated twice on one config knob; a knob takes each annotation once", span.line, span.col)]
+    DuplicateKnobAnnotation { annotation: String, span: Span },
+
     #[error("invalid type expression at {}:{}: {message}", span.line, span.col)]
     InvalidType { message: String, span: Span },
 
@@ -214,6 +217,7 @@ impl ParseError {
             | ParseError::InvalidTickTag { span, .. }
             | ParseError::ConflictingTickTags { span }
             | ParseError::SourcedListenAnnotation { span, .. }
+            | ParseError::DuplicateKnobAnnotation { span, .. }
             | ParseError::InvalidType { span, .. }
             | ParseError::InvalidSExpr { span, .. }
             | ParseError::InvalidDuration { span, .. }
