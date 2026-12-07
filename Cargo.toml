@@ -2,7 +2,7 @@
 name = "orbital-lolo"
 version = "19.0.0"
 edition = "2021"
-license = "MIT"
+license = "FSL-1.1-ALv2"
 description = "Lexer, parser, and lowering for the .lolo surface language to OrbitalSchema (.orb JSON)"
 
 [dependencies]
