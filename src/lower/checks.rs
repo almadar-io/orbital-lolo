@@ -17,7 +17,11 @@ pub(crate) fn check_shared_entity_has_persistence_mode(entity: &Entity) -> Resul
 
 /// The first `entity` of an orbital is its primary. When traits bind an entity declared later and none
 /// binds the primary, the declaration order is silently choosing the wrong primary (G-ORB-650).
+/// A composed trait with no written `->` binds its atom's entity, unknown here, so it may bind the primary.
 pub(crate) fn check_primary_entity_is_bound(orb: &Orbital, primary: &Entity) -> Result<(), LowerError> {
+    if orb.traits.iter().any(|t| t.reference.is_some() && t.linked_entity.is_none()) {
+        return Ok(());
+    }
     let binds = |name: &str| {
         orb.traits
             .iter()

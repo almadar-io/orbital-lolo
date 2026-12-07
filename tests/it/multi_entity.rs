@@ -336,3 +336,33 @@ orbital PostOrbital {{
     let err = check_program(&program).unwrap_err();
     assert!(matches!(err, TypeError::UnknownType { .. }), "got {err:?}");
 }
+
+fn composed_primary_src(binding: &str) -> String {
+    format!(
+        r#"
+uses Import from "std/behaviors/std-data-import"
+orbital ImportOrbital {{
+  entity ImportBatch [persistent: import_batches] {{
+    id : string!
+  }}
+  entity PersistWork [runtime] {{
+    id : string!
+  }}
+  trait Lifecycle = Import.traits.DataImportLifecycle{binding} {{}}
+  trait Persist -> PersistWork {{ state idle {{ INIT -> idle }} }}
+  page "/import" -> Lifecycle
+}}
+"#
+    )
+}
+
+#[test]
+fn a_composed_trait_with_no_written_binding_may_bind_the_primary() {
+    assert!(parse_and_lower_str(&composed_primary_src("")).is_ok());
+}
+
+#[test]
+fn control_a_composed_trait_bound_to_a_later_entity_still_leaves_the_primary_unbound() {
+    let err = parse_and_lower_str(&composed_primary_src(" -> PersistWork")).expect_err("refused");
+    assert!(format!("{err}").contains("ELOLO_PRIMARY_ENTITY_NOT_BOUND"), "{err}");
+}
