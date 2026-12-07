@@ -1468,7 +1468,7 @@ pub(crate) fn payload_literal_values(
             Some(TypeAliasResolved::Type(TypeExpr::Union(parts), _)) => literals(parts),
             _ => None,
         },
-        TypeExpr::Array(inner) => payload_literal_values(inner, aliases),
+        TypeExpr::Array(inner) | TypeExpr::Optional(inner) => payload_literal_values(inner, aliases),
         _ => None,
     }
 }
@@ -2513,6 +2513,21 @@ mod struct_payload_enum_alias_tests {
         assert_eq!(field(&props, "kind").values, input_read);
         assert_eq!(field(&props, "kinds").values, input_read);
         assert_eq!(field(&props, "quoted").values, input_read);
+    }
+
+    #[test]
+    fn an_optional_literal_union_payload_field_keeps_its_values() {
+        let aliases = aliases();
+        let union = TypeExpr::Union(vec![
+            TypeExpr::StringLiteral("tool".to_string()),
+            TypeExpr::StringLiteral("system".to_string()),
+        ]);
+        let expected = Some(vec!["tool".to_string(), "system".to_string()]);
+        assert_eq!(payload_literal_values(&union, &aliases), expected);
+        assert_eq!(
+            payload_literal_values(&TypeExpr::Optional(Box::new(union)), &aliases),
+            expected
+        );
     }
 
     #[test]

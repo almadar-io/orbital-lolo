@@ -43,7 +43,7 @@ mod type_helpers;
 pub(crate) use checks::{
     check_behavior_contracts, check_button_transitions, check_emit_payload_literals,
     check_entity_fields_have_setters, check_expr_match_types, check_listens_integrity,
-    check_match_types, check_set_value_types, check_shared_entity_has_persistence_mode,
+    check_match_types, check_primary_entity_is_bound, check_set_value_types, check_shared_entity_has_persistence_mode,
     check_term_match_types,
 };
 pub(crate) use emit_listen::{
@@ -1230,6 +1230,7 @@ fn lower_orbital(
         .iter()
         .map(|e| lower_entity(e, aliases, entity_names).located(e.span))
         .collect::<Result<_, _>>()?;
+    check_primary_entity_is_bound(orb, entity)?;
 
     // Reject lolo where an entity's name matches a sibling trait's
     // generated `<TraitName>State` or `<TraitName>Event` union — the TS
@@ -1678,6 +1679,29 @@ mod tests {
             lowered_entity("orbital Foo { entity Bar [persistent, shared] { id : string! } }");
         assert!(ent.shared);
         assert_eq!(ent.persistence, Some(CorePersistence::Persistent));
+    }
+
+    #[test]
+    fn an_orbital_whose_traits_bind_a_later_entity_and_not_its_first_is_refused() {
+        let ast = parse_str(
+            "orbital Foo {\n  entity Aux [runtime] { id : string! }\n  entity Main [runtime] { id : string! }\n  trait T -> Main {\n    initial: idle\n    state idle { INIT -> idle (render-ui main { type: button, label: \"x\", action: INIT }) }\n  }\n  page \"/x\" -> T\n}",
+        )
+        .expect("parse");
+        match lower_to_orb(&ast).map_err(|e| e.innermost().clone()) {
+            Err(LowerError::PrimaryEntityNotBound { primary, bound }) => {
+                assert_eq!((primary.as_str(), bound.as_str()), ("Aux", "Main"));
+            }
+            other => panic!("expected PrimaryEntityNotBound, got: {other:?}"),
+        }
+    }
+
+    #[test]
+    fn control_an_orbital_whose_traits_bind_its_first_entity_lowers() {
+        let ast = parse_str(
+            "orbital Foo {\n  entity Main [runtime] { id : string! }\n  entity Aux [runtime] { id : string! }\n  trait T -> Main {\n    initial: idle\n    state idle { INIT -> idle (render-ui main { type: button, label: \"x\", action: INIT }) }\n  }\n  page \"/x\" -> T\n}",
+        )
+        .expect("parse");
+        lower_to_orb(&ast).expect("primary bound");
     }
 
     #[test]

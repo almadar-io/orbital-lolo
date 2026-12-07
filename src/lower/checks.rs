@@ -15,6 +15,31 @@ pub(crate) fn check_shared_entity_has_persistence_mode(entity: &Entity) -> Resul
     Ok(())
 }
 
+/// The first `entity` of an orbital is its primary. When traits bind an entity declared later and none
+/// binds the primary, the declaration order is silently choosing the wrong primary (G-ORB-650).
+pub(crate) fn check_primary_entity_is_bound(orb: &Orbital, primary: &Entity) -> Result<(), LowerError> {
+    let binds = |name: &str| {
+        orb.traits
+            .iter()
+            .any(|t| t.linked_entity.as_deref() == Some(name))
+    };
+    if binds(&primary.name) {
+        return Ok(());
+    }
+    match orb
+        .extra_entities
+        .iter()
+        .find(|e| binds(&e.name))
+    {
+        Some(bound) => Err(LowerError::PrimaryEntityNotBound {
+            primary: primary.name.clone(),
+            bound: bound.name.clone(),
+        })
+        .located(primary.span),
+        None => Ok(()),
+    }
+}
+
 /// Per the explicit-binding rule, every `@entity.X` referenced in a trait's
 /// transitions/guards/ticks must be backed by some explicit
 /// `(set @entity.X <value>)`. Returns the first violation as a

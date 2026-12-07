@@ -695,6 +695,13 @@ pub enum LowerError {
     )]
     SharedEntityWithoutPersistenceMode { entity: String },
 
+    /// An orbital's first `entity` is its primary; its traits bind a later one and none binds it (G-ORB-650).
+    #[error(
+        "orbital's first entity {primary:?} is its primary, but no trait binds it while a trait binds \
+         {bound:?} (ELOLO_PRIMARY_ENTITY_NOT_BOUND) — declare {bound:?} before {primary:?}, or bind a trait to {primary:?}"
+    )]
+    PrimaryEntityNotBound { primary: String, bound: String },
+
     /// Cross-trait or cross-orbital `listens` block references a source
     /// trait that doesn't exist in the schema, or an event the source
     /// trait doesn't emit. Detects bus-topology drift at parse time so the

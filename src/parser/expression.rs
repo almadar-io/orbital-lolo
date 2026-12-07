@@ -513,6 +513,11 @@ impl Parser {
             TokenKind::String(s) => {
                 // A string that starts with `@` lowers to the same value as the bare binding, so the kernel resolves it.
                 // An indexed path (`"@config.rows[2].title"`) has no bare spelling, so it stays quoted.
+                if self.template_depth == 0 && s == "@" {
+                    self.advance();
+                    let body = orbital_core_base::schema::quote::encode_quote_body(&SExpression::string(s));
+                    return Ok(SExpression::Array(vec![SExpression::string("quote"), SExpression::string(body)].into()));
+                }
                 if self.template_depth == 0 && SExpression::string(s.clone()).is_binding() && !s.contains('[') {
                     return Err(ParseError::InvalidSExpr {
                         message: format!(

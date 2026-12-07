@@ -111,6 +111,20 @@ fn control_a_bare_binding_quoted_text_and_plain_text_parse() {
 }
 
 #[test]
+fn a_plain_at_sign_string_lowers_as_held_text_not_a_binding() {
+    let plain = parse_and_lower_str(&program(r#"(set @entity.widget "@")"#)).expect("plain at sign lowers");
+    let held = parse_and_lower_str(&program(r#"(set @entity.widget (quote "@"))"#)).expect("quoted at sign lowers");
+    assert_eq!(serde_json::to_value(&plain).unwrap(), serde_json::to_value(&held).unwrap());
+}
+
+#[test]
+fn control_a_plain_string_without_an_at_sign_lowers_unquoted() {
+    let plain = parse_and_lower_str(&program(r#"(set @entity.widget "x")"#)).expect("lowers");
+    let json = serde_json::to_string(&plain).unwrap();
+    assert!(!json.contains("\"quote\""), "{json}");
+}
+
+#[test]
 fn a_nested_quasiquote_is_a_parse_error() {
     let src = program("(set @entity.program (quasiquote (a (quasiquote (b)))))");
     let err = parse_str(&src).err().map(|e| e.to_string()).unwrap_or_default();
