@@ -55,11 +55,11 @@ impl Parser {
         } else {
             None
         };
-        // Optional `[client]` / `[optimistic]` dispatch word; no header is server dispatch.
-        let (dispatch, retired_words) = if matches!(self.peek(), TokenKind::LBracket) {
+        // Optional `[client]` / `[server]` dispatch word and `[program]` / `[row]` owner word; no header is server dispatch for the viewer.
+        let (dispatch, owner, retired_words) = if matches!(self.peek(), TokenKind::LBracket) {
             self.parse_trait_header_words()?
         } else {
-            (None, Vec::new())
+            (None, None, Vec::new())
         };
 
         let brace_form = matches!(self.peek(), TokenKind::LBrace);
@@ -170,6 +170,7 @@ impl Parser {
             entity_binding_description,
             entity_binding_synonyms,
             dispatch,
+            owner,
             retired_words,
             initial_state,
             states,
@@ -183,13 +184,14 @@ impl Parser {
         })
     }
 
-    /// The bracket after a trait header: `[client]`, `[optimistic]`, `[server]`, or nothing
-    /// (undeclared, server dispatch). Any other word is returned for lowering to reject with its fix-it.
+    /// The bracket after a trait header: `[client]`, `[server]`, the owner words `[program]` / `[row]`, or nothing
+    /// (undeclared, server dispatch, viewer-owned steps). Any other word is returned for lowering to reject with its fix-it.
     pub(crate) fn parse_trait_header_words(
         &mut self,
-    ) -> Result<(Option<TraitDispatch>, Vec<RetiredWord>), ParseError> {
+    ) -> Result<(Option<TraitDispatch>, Option<TraitOwner>, Vec<RetiredWord>), ParseError> {
         self.expect_kind(&TokenKind::LBracket, "[")?;
         let mut dispatch: Option<TraitDispatch> = None;
+        let mut owner: Option<TraitOwner> = None;
         let mut retired_words = Vec::new();
         loop {
             self.skip_newlines();
@@ -206,32 +208,43 @@ impl Parser {
                 .or_else(|| self.lang.canon_capability(&ident))
                 .map(str::to_string)
                 .unwrap_or(ident);
-            let mode = match word.as_str() {
-                "client" => Some(TraitDispatch::Client),
-                "optimistic" => Some(TraitDispatch::Optimistic),
-                "server" => Some(TraitDispatch::Server),
-                _ => None,
-            };
-            match mode {
-                Some(mode) => {
+            match word.as_str() {
+                "client" | "server" => {
                     if dispatch.is_some() {
                         return Err(ParseError::UnexpectedToken {
-                            expected: "at most one of `client` | `optimistic` | `server` in trait modifiers"
-                                .to_string(),
+                            expected: "at most one of `client` | `server` in trait modifiers".to_string(),
                             got: "duplicate dispatch mode".to_string(),
                             span,
                         });
                     }
-                    dispatch = Some(mode);
+                    dispatch = Some(if word == "client" {
+                        TraitDispatch::Client
+                    } else {
+                        TraitDispatch::Server
+                    });
                 }
-                None => retired_words.push(RetiredWord { word, span }),
+                "program" | "row" => {
+                    if owner.is_some() {
+                        return Err(ParseError::UnexpectedToken {
+                            expected: "at most one of `program` | `row` in trait modifiers".to_string(),
+                            got: "duplicate step owner".to_string(),
+                            span,
+                        });
+                    }
+                    owner = Some(if word == "program" {
+                        TraitOwner::Program
+                    } else {
+                        TraitOwner::Row
+                    });
+                }
+                _ => retired_words.push(RetiredWord { word, span }),
             }
             if matches!(self.peek(), TokenKind::Comma) {
                 self.advance();
             }
             self.skip_newlines();
         }
-        Ok((dispatch, retired_words))
+        Ok((dispatch, owner, retired_words))
     }
 
     /// Increment 3-II: parse an optional `(V : Type, R : Type)` trait-level
@@ -333,11 +346,11 @@ impl Parser {
             None
         };
 
-        // Optional `[client]` / `[optimistic]`: the rebind's dispatch mode.
-        let (dispatch, retired_words) = if matches!(self.peek(), TokenKind::LBracket) {
+        // Optional `[client]` / `[server]` / `[program]` / `[row]`: the rebind's dispatch mode and step owner.
+        let (dispatch, owner, retired_words) = if matches!(self.peek(), TokenKind::LBracket) {
             self.parse_trait_header_words()?
         } else {
-            (None, Vec::new())
+            (None, None, Vec::new())
         };
 
         let body = self.parse_trait_ref_body()?;
@@ -352,6 +365,7 @@ impl Parser {
             entity_binding_description: None,
             entity_binding_synonyms: None,
             dispatch,
+            owner,
             retired_words,
             initial_state: None,
             states: Vec::new(),

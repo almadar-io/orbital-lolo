@@ -4235,22 +4235,29 @@ fn trait_header_words(tr: &Trait) -> Vec<String> {
     let mut words = Vec::new();
     match tr.dispatch {
         Some(TraitDispatch::Client) => words.push("client".to_string()),
-        Some(TraitDispatch::Optimistic) => words.push("optimistic".to_string()),
         Some(TraitDispatch::Server) => words.push("server".to_string()),
         None => {}
     }
+    words.extend(owner_word(tr.owner));
     words.extend(tr.retired_words.iter().map(|w| w.word.clone()));
     words
+}
+
+fn owner_word(owner: Option<crate::ast::TraitOwner>) -> Option<String> {
+    owner.map(|o| match o {
+        crate::ast::TraitOwner::Program => "program".to_string(),
+        crate::ast::TraitOwner::Row => "row".to_string(),
+    })
 }
 
 fn override_header_words(ov: &crate::ast::TraitOverride) -> Vec<String> {
     let mut words = Vec::new();
     match ov.dispatch {
         Some(TraitDispatch::Client) => words.push("client".to_string()),
-        Some(TraitDispatch::Optimistic) => words.push("optimistic".to_string()),
         Some(TraitDispatch::Server) => words.push("server".to_string()),
         None => {}
     }
+    words.extend(owner_word(ov.owner));
     words.extend(ov.retired_words.iter().map(|w| w.word.clone()));
     words
 }

@@ -1332,6 +1332,12 @@ impl Parser {
                         .and_then(|p| traits.iter().find(|t| t.name == p))
                         .and_then(|t| t.dispatch.clone());
                 }
+                if fragment.owner.is_none() {
+                    fragment.owner = producer
+                        .as_deref()
+                        .and_then(|p| traits.iter().find(|t| t.name == p))
+                        .and_then(|t| t.owner);
+                }
                 traits.push(fragment);
             }
             let inline_page_count = pages.iter().filter(|p| p.reference.is_none()).count();
@@ -2738,7 +2744,6 @@ mod tests {
     fn parse_trait_dispatch_words() {
         for (word, mode) in [
             ("client", TraitDispatch::Client),
-            ("optimistic", TraitDispatch::Optimistic),
             ("server", TraitDispatch::Server),
         ] {
             let src = format!("orbital O {{\n  entity E {{ id : string! }}\n  trait T -> E [{word}] {{\n    state s {{\n      EVT -> s\n        (set @x 1)\n    }}\n  }}\n}}");
@@ -2762,8 +2767,6 @@ mod tests {
     #[test]
     fn parse_trait_refuses_two_dispatch_modes() {
         let src = "orbital O {\n  entity E { id : string! }\n  trait T -> E [server, client] {\n    state s { EVT -> s }\n  }\n}";
-        assert!(parse_str(src).is_err());
-        let src = "orbital O {\n  entity E { id : string! }\n  trait T -> E [client, optimistic] {\n    state s { EVT -> s }\n  }\n}";
         assert!(parse_str(src).is_err());
     }
 

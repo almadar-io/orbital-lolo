@@ -192,7 +192,7 @@ orbital Srv {
       }
     }
   }
-  trait Worker -> Req [optimistic] {
+  trait Worker -> Req [program] {
     initial: idle
     state idle {
       INIT -> idle
@@ -227,7 +227,7 @@ const AR_ENDPOINT_SOURCE: &str = r#"تطبيق Srv [إصدار: "1.0.0"]
       }
     }
   }
-  سمة Worker -> Req [متفائل] {
+  سمة Worker -> Req [program] {
     أولي: idle
     حالة idle {
       INIT -> idle
@@ -262,7 +262,7 @@ orbitala Srv {
       }
     }
   }
-  znacilnost Worker -> Req [optimisticno] {
+  znacilnost Worker -> Req [program] {
     zacetno: idle
     stanje idle {
       INIT -> idle

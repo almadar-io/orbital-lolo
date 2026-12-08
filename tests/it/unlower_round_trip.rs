@@ -510,7 +510,7 @@ fn import_body_trait_dispatch_overrides_round_trip() {
     let Some(options) = monorepo_options() else {
         return;
     };
-    let body = "  traits {\n    NoteList [optimistic]\n    NoteForm -> Note [server] {\n      config { submitLabel: \"Save\" }\n    }\n  }\n";
+    let body = "  traits {\n    NoteList [client]\n    NoteJob [program]\n    NoteForm -> Note [server] {\n      config { submitLabel: \"Save\" }\n    }\n  }\n";
     round_trip(&import(body), &options).unwrap();
 }
 

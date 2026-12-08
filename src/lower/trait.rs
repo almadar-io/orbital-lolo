@@ -406,12 +406,30 @@ pub(crate) fn bounded_state_timeout_emit() -> orbital_core_base::schema::EmitDef
     .expect("an emit declaration")
 }
 
+pub(crate) fn lower_owner(owner: crate::ast::TraitOwner) -> orbital_core_base::schema::StepOwner {
+    match owner {
+        crate::ast::TraitOwner::Program => orbital_core_base::schema::StepOwner::Program,
+        crate::ast::TraitOwner::Row => orbital_core_base::schema::StepOwner::Row,
+    }
+}
+
+/// A `[client]` trait is the viewer's: it cannot also declare an owner.
+pub(crate) fn check_owner_dispatch(
+    dispatch: Option<crate::ast::TraitDispatch>,
+    owner: Option<crate::ast::TraitOwner>,
+    span: crate::ast::Span,
+) -> Result<(), LowerError> {
+    match (dispatch, owner) {
+        (Some(crate::ast::TraitDispatch::Client), Some(_)) => {
+            Err(crate::error::client_owner_error().located_exact(span))
+        }
+        _ => Ok(()),
+    }
+}
+
 pub(crate) fn lower_dispatch(mode: crate::ast::TraitDispatch) -> orbital_core_base::schema::DispatchMode {
     match mode {
         crate::ast::TraitDispatch::Client => orbital_core_base::schema::DispatchMode::Client,
-        crate::ast::TraitDispatch::Optimistic => {
-            orbital_core_base::schema::DispatchMode::Optimistic
-        }
         crate::ast::TraitDispatch::Server => orbital_core_base::schema::DispatchMode::Server,
     }
 }
@@ -421,6 +439,7 @@ pub(crate) fn check_trait_header(t: &Trait) -> Result<(), LowerError> {
     if let Some(word) = t.retired_words.first() {
         return Err(crate::error::trait_header_word_error(&word.word).located_exact(word.span));
     }
+    check_owner_dispatch(t.dispatch, t.owner, t.span)?;
     check_listens_spelling(&t.listens)
 }
 
@@ -479,6 +498,7 @@ pub(crate) fn lower_trait_reference(
 
     Ok(TraitReference::Reference {
         dispatch: t.dispatch.map(lower_dispatch),
+        owner: t.owner.map(lower_owner),
         id: None,
         reference: Some(ref_data.reference.clone()),
         name: Some(
@@ -1055,7 +1075,7 @@ pub(crate) fn lower_trait(
             effects: vec![from_json_value(&serde_json::json!(["emit", "TIMEOUT"])).expect("an emit form")],
             applies_to: Some(vec![state.name.clone()]),
             description: Some(format!("`state {} for {ms}ms`: TIMEOUT once the row has been in it that long", state.name)),
-            // Where the trait runs: a server trait's timeout runs on the server, a `[client]`/`[optimistic]` one in the client.
+            // Where the trait runs: a server trait's timeout runs on the server, a `[client]` one in the client.
             background: matches!(t.dispatch, None | Some(TraitDispatch::Server)),
             while_visible: false,
             after_entry_ms: Some(ms),
@@ -1154,6 +1174,7 @@ pub(crate) fn lower_trait(
         config,
         data_entities: None,
         dispatch: t.dispatch.map(lower_dispatch),
+        owner: t.owner.map(lower_owner),
         source_declaration: None,
         source_behavior: None,
         source_entity_definition: None,

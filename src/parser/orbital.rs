@@ -552,7 +552,7 @@ impl Parser {
         Ok(out)
     }
 
-    /// `traits { UpstreamTrait [-> Entity] [client|optimistic|server] [{ <trait-reference body> }] ... }` — per-imported-trait
+    /// `traits { UpstreamTrait [-> Entity] [client|server|program|row] [{ <trait-reference body> }] ... }` — per-imported-trait
     /// overrides keyed by the UPSTREAM trait name; each body is exactly the §8 trait-reference
     /// body (`parse_trait_ref_body`). `name:` is not an override here (imports are renamed by
     /// the unconditional prefix). On entry the `traits` keyword has NOT been consumed.
@@ -592,15 +592,15 @@ impl Parser {
             } else {
                 None
             };
-            let (dispatch, retired_words) = if matches!(self.peek(), TokenKind::LBracket) {
+            let (dispatch, owner, retired_words) = if matches!(self.peek(), TokenKind::LBracket) {
                 self.parse_trait_header_words()?
             } else {
-                (None, Vec::new())
+                (None, None, Vec::new())
             };
             let name_span = self.peek_span();
             let body = if matches!(self.peek(), TokenKind::LBrace) {
                 self.parse_trait_ref_body()?
-            } else if dispatch.is_some() || !retired_words.is_empty() {
+            } else if dispatch.is_some() || owner.is_some() || !retired_words.is_empty() {
                 TraitRefBody::default()
             } else {
                 self.parse_trait_ref_body()?
@@ -617,6 +617,7 @@ impl Parser {
                 trait_name,
                 linked_entity,
                 dispatch,
+                owner,
                 retired_words,
                 body,
                 span: self.scoped_span(span),

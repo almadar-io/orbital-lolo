@@ -1730,7 +1730,7 @@ orbital Origin {{
     id : string!
     pending : Doc?
   }}
-  trait Reader -> OriginRun [optimistic] {{
+  trait Reader -> OriginRun {{
     initial: idle
     state idle {{
       INIT -> idle

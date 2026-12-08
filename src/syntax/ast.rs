@@ -544,8 +544,10 @@ pub struct TraitOverride {
     /// The trait's UPSTREAM name.
     pub trait_name: String,
     pub linked_entity: Option<String>,
-    /// `UpstreamTrait [optimistic]`: replaces the imported trait's dispatch mode.
+    /// `UpstreamTrait [client]`: replaces the imported trait's dispatch mode.
     pub dispatch: Option<TraitDispatch>,
+    /// `UpstreamTrait [program]` / `[row]`: replaces the imported trait's step owner.
+    pub owner: Option<TraitOwner>,
     /// Bracket words outside the dispatch modes; lowering rejects each.
     pub retired_words: Vec<RetiredWord>,
     pub body: TraitRefBody,
@@ -1056,14 +1058,20 @@ pub struct RetiredWord {
     pub span: Span,
 }
 
-/// The dispatch mode a trait header declares: `[client]`, `[optimistic]` or
-/// `[server]`. No header word means server dispatch that a call site may not
+/// The dispatch mode a trait header declares: `[client]` or `[server]`. No header word means server dispatch that a call site may not
 /// distinguish from an atom's own mode; `[server]` is the explicit override.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum TraitDispatch {
     Client,
-    Optimistic,
     Server,
+}
+
+/// Who owns a trait's steps, declared in the header bracket: `[program]` or `[row]`.
+/// No word is the viewer, which is what a `[client]` trait always is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TraitOwner {
+    Program,
+    Row,
 }
 
 /// A `trait` declaration: an inline state machine bound to an entity, or a
@@ -1093,8 +1101,10 @@ pub struct Trait {
     pub entity_binding_description: Option<String>,
     /// `@synonyms "..."` annotation on the rebindable binding (body-level).
     pub entity_binding_synonyms: Option<String>,
-    /// `[client]` / `[optimistic]` / `[server]` header word; `None` is undeclared (server).
+    /// `[client]` / `[server]` header word; `None` is undeclared (server).
     pub dispatch: Option<TraitDispatch>,
+    /// `[program]` / `[row]` header word; `None` is the viewer.
+    pub owner: Option<TraitOwner>,
     /// Header words outside the dispatch modes; lowering rejects each.
     pub retired_words: Vec<RetiredWord>,
     pub initial_state: Option<String>,

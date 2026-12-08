@@ -840,8 +840,81 @@ fn dispatch_of(source: &str) -> Option<orbital_core_base::schema::DispatchMode> 
 fn trait_dispatch_words_lower_to_the_declared_mode() {
     use orbital_core_base::schema::DispatchMode;
     assert_eq!(dispatch_of(&trait_with_header(" [client]")), Some(DispatchMode::Client));
-    assert_eq!(dispatch_of(&trait_with_header(" [optimistic]")), Some(DispatchMode::Optimistic));
     assert_eq!(dispatch_of(&trait_with_header(" [server]")), Some(DispatchMode::Server));
+}
+
+fn owner_of(source: &str) -> Option<orbital_core_base::schema::StepOwner> {
+    match &parse_and_lower_str(source).expect("lower").orbitals[0].traits[0] {
+        orbital_core_base::schema::TraitReference::Inline(td) => td.owner.clone(),
+        other => panic!("expected an inline trait, got {other:?}"),
+    }
+}
+
+#[test]
+fn owner_words_lower_to_the_declared_owner() {
+    use orbital_core_base::schema::StepOwner;
+    assert_eq!(owner_of(&trait_with_header(" [program]")), Some(StepOwner::Program));
+    assert_eq!(owner_of(&trait_with_header(" [row]")), Some(StepOwner::Row));
+    assert_eq!(owner_of(&trait_with_header(" [server, program]")), Some(StepOwner::Program));
+    let json = serde_json::to_value(parse_and_lower_str(&trait_with_header(" [program]")).unwrap()).unwrap();
+    assert_eq!(json["orbitals"][0]["traits"][0]["owner"], "program", "{json}");
+    let json = serde_json::to_value(parse_and_lower_str(&trait_with_header(" [row]")).unwrap()).unwrap();
+    assert_eq!(json["orbitals"][0]["traits"][0]["owner"], "row", "{json}");
+}
+
+#[test]
+fn control_a_trait_with_no_owner_word_is_the_viewers_and_writes_no_owner_key() {
+    assert_eq!(owner_of(&trait_with_header("")), None);
+    assert_eq!(owner_of(&trait_with_header(" [client]")), None);
+    let json = serde_json::to_value(parse_and_lower_str(&trait_with_header("")).unwrap()).unwrap();
+    assert!(json["orbitals"][0]["traits"][0].get("owner").is_none(), "{json}");
+}
+
+#[test]
+fn a_client_trait_cannot_declare_an_owner() {
+    for header in [" [client program]", " [client, row]"] {
+        let err = lowered_error(&trait_with_header(header));
+        assert!(
+            err.contains("a `[client]` trait is the viewer's; it cannot declare `program`/`row`"),
+            "{header}: {err}"
+        );
+    }
+    assert!(parse_and_lower_str(&trait_with_header(" [client]")).is_ok(), "control: a plain client trait lowers");
+}
+
+#[test]
+fn a_trait_header_refuses_two_owner_words() {
+    assert!(parse_str(&trait_with_header(" [program, row]")).is_err());
+    assert!(parse_str(&trait_with_header(" [program]")).is_ok(), "control: one owner word parses");
+}
+
+#[test]
+fn the_retired_optimistic_word_errors_with_its_fix_it() {
+    let err = lowered_error(&trait_with_header(" [optimistic]"));
+    assert!(
+        err.contains("`[optimistic]` retired (P-071): write `[client]` for browser-only state, or nothing for a server trait painted by frames"),
+        "{err}"
+    );
+    assert!(parse_and_lower_str(&trait_with_header(" [client]")).is_ok(), "control: `[client]` still lowers");
+}
+
+#[test]
+fn owner_round_trips_through_format_and_unlower() {
+    for header in [" [program]", " [row]", " [server, program]"] {
+        let source = trait_with_header(header);
+        let formatted = format_program(&parse_str(&source).expect("parse"));
+        assert_eq!(shape(&source), shape(&formatted), "{formatted}");
+        let text = orbital_lolo::schema_to_lolo(&parse_and_lower_str(&source).unwrap()).expect("schema_to_lolo");
+        assert_eq!(
+            shape(&text)["orbitals"][0]["traits"][0]["owner"],
+            shape(&source)["orbitals"][0]["traits"][0]["owner"],
+            "{text}"
+        );
+    }
+    let formatted = format_program(&parse_str(&trait_with_header(" [row]")).unwrap());
+    assert!(formatted.contains("trait T -> E [row] {"), "{formatted}");
+    let text = orbital_lolo::schema_to_lolo(&parse_and_lower_str(&trait_with_header(" [program]")).unwrap()).unwrap();
+    assert!(text.contains("trait T -> E [program] {"), "{text}");
 }
 
 #[test]
@@ -903,7 +976,7 @@ fn a_retired_header_word_error_is_located_at_the_word() {
 
 #[test]
 fn trait_dispatch_round_trips_through_format_and_unlower() {
-    for header in [" [client]", " [optimistic]"] {
+    for header in [" [client]"] {
         let source = trait_with_header(header);
         let formatted = format_program(&parse_str(&source).expect("parse"));
         assert!(formatted.contains(&format!("trait T -> E{header} {{")), "{formatted}");

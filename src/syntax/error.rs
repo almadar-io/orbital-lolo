@@ -481,7 +481,12 @@ const RETIRED_TRAIT_CATEGORIES: &[&str] = &[
 
 /// The error for a trait header word that is not a dispatch mode.
 pub(crate) fn trait_header_word_error(word: &str) -> LowerError {
-    if RETIRED_TRAIT_CATEGORIES.contains(&word) {
+    if word == "optimistic" {
+        LowerError::Coded {
+            code: "ORB_T_OPTIMISTIC_RETIRED",
+            message: "`[optimistic]` retired (P-071): write `[client]` for browser-only state, or nothing for a server trait painted by frames".to_string(),
+        }
+    } else if RETIRED_TRAIT_CATEGORIES.contains(&word) {
         LowerError::Coded {
             code: "ORB_T_HEADER_WORD_RETIRED",
             message: format!(
@@ -503,6 +508,14 @@ pub(crate) fn trait_header_word_error(word: &str) -> LowerError {
             code: "ORB_T_UNKNOWN_HEADER_WORD",
             message: format!("unknown trait header word `{word}`: move it to `;; @capabilities`"),
         }
+    }
+}
+
+/// The error for a `[client]` trait that also declares an owner word.
+pub(crate) fn client_owner_error() -> LowerError {
+    LowerError::Coded {
+        code: "ORB_T_CLIENT_OWNER",
+        message: "a `[client]` trait is the viewer's; it cannot declare `program`/`row`".to_string(),
     }
 }
 

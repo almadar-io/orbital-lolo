@@ -222,13 +222,14 @@ fn traits_block_rejects_an_unknown_body_key() {
 }
 
 const TRAIT_MODES: &str = "  traits {
-    NoteList [optimistic]
+    NoteList [program]
     NoteForm -> Draft [server] {
       config {
         pageSize: 5
       }
     }
     NoteView [client]
+    NoteRow [row]
     NoteBare {
     }
   }
@@ -238,7 +239,10 @@ const TRAIT_MODES: &str = "  traits {
 fn traits_block_entries_take_a_dispatch_word_with_or_without_a_body() {
     use orbital_core_base::schema::DispatchMode;
     let traits = reference(&import(TRAIT_MODES)).traits.expect("traits lowered");
-    assert_eq!(traits["NoteList"].dispatch, Some(DispatchMode::Optimistic));
+    assert_eq!(traits["NoteList"].dispatch, None);
+    assert_eq!(traits["NoteList"].owner, Some(orbital_core_base::schema::StepOwner::Program));
+    assert_eq!(traits["NoteRow"].owner, Some(orbital_core_base::schema::StepOwner::Row));
+    assert_eq!(traits["NoteView"].owner, None);
     assert_eq!(traits["NoteForm"].dispatch, Some(DispatchMode::Server));
     assert_eq!(traits["NoteForm"].linked_entity.as_deref(), Some("Draft"));
     assert!(traits["NoteForm"].config.is_some());
@@ -249,14 +253,17 @@ fn traits_block_entries_take_a_dispatch_word_with_or_without_a_body() {
 #[test]
 fn traits_block_dispatch_serializes_and_round_trips_through_format() {
     let json = serde_json::to_value(reference(&import(TRAIT_MODES))).unwrap();
-    assert_eq!(json["traits"]["NoteList"]["dispatch"], "optimistic", "{json}");
+    assert_eq!(json["traits"]["NoteList"]["owner"], "program", "{json}");
+    assert_eq!(json["traits"]["NoteRow"]["owner"], "row", "{json}");
+    assert!(json["traits"]["NoteView"].get("owner").is_none(), "{json}");
     assert!(json["traits"]["NoteBare"].get("dispatch").is_none(), "{json}");
     let printed = round_trips(&import(TRAIT_MODES));
-    assert!(printed.contains("NoteList [optimistic]"), "{printed}");
+    assert!(printed.contains("NoteList [program]"), "{printed}");
+    assert!(printed.contains("NoteRow [row]"), "{printed}");
     assert!(printed.contains("NoteForm -> Draft [server] {"), "{printed}");
     assert!(printed.contains("NoteView [client]"), "{printed}");
     let again = reference(&printed).traits.expect("traits");
-    assert_eq!(again["NoteList"].dispatch, Some(orbital_core_base::schema::DispatchMode::Optimistic));
+    assert_eq!(again["NoteList"].owner, Some(orbital_core_base::schema::StepOwner::Program));
 }
 
 #[test]
