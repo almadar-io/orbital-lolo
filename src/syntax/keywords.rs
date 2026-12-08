@@ -71,6 +71,7 @@ const KEYWORDS: &[&str] = &[
     "answers",
     "verifies",
     "egress",
+    "hosts",
     "store",
     "themes",
     "deployment",

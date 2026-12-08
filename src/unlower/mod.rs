@@ -219,6 +219,7 @@ pub fn unlower(schema: &OrbitalSchema) -> Result<Program, UnlowerError> {
         store: schema.store.clone(),
         egress: schema.egress.clone().unwrap_or_default(),
         inbound: schema.inbound.clone().unwrap_or_default(),
+        hosts: schema.hosts.clone().unwrap_or_default(),
         os_grants: schema.os_grants.clone().unwrap_or_default(),
         deployment: schema
             .deployment

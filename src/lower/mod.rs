@@ -428,6 +428,7 @@ fn lower_to_orb_names_only(
         messages: None,
         egress: (!ast.app.egress.is_empty()).then(|| ast.app.egress.clone()),
         inbound: (!ast.app.inbound.is_empty()).then(|| ast.app.inbound.clone()),
+        hosts: (!ast.app.hosts.is_empty()).then(|| ast.app.hosts.clone()),
         public_dir: ast.app.public.clone(),
         os_grants: (!ast.app.os_grants.is_empty()).then(|| ast.app.os_grants.clone()),
         deployment: (!ast.app.deployment.is_empty())

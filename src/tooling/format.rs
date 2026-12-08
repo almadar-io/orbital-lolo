@@ -360,6 +360,21 @@ impl Formatter {
                 }),
             ));
         }
+        if !app.hosts.is_empty() {
+            entries.push((
+                "hosts",
+                Box::new(move |f: &mut Self| {
+                    f.output.push('[');
+                    for (i, host) in app.hosts.iter().enumerate() {
+                        if i > 0 {
+                            f.output.push_str(", ");
+                        }
+                        f.output.push_str(host.as_str());
+                    }
+                    f.output.push(']');
+                }),
+            ));
+        }
         entries.extend(Self::grant_entries(&app.os_grants));
         if !app.deployment.is_empty() {
             entries.push((

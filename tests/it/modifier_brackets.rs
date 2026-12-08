@@ -958,3 +958,32 @@ fn share_images_survive_format_and_unlower() {
     assert_eq!(images(&parse_and_lower_str(&text).expect("lower the unlowered text")), images(&schema), "{text}");
     assert_eq!(images(&schema), (Some("/img/share.jpg".to_string()), Some("/img/home.jpg".to_string())));
 }
+
+// G-CROSS-805: the app header names the client hosts the program targets.
+#[test]
+fn the_hosts_a_program_targets_lower_into_schema_hosts_and_survive_format_and_unlower() {
+    use orbital_core_base::client_hosts::ClientHost;
+    let header = "app std-home [version: \"1.0.0\", hosts: [web, android]]\n";
+    let schema = parse_and_lower_str(&program(header)).expect("lower");
+    assert_eq!(schema.hosts, Some(vec![ClientHost::Web, ClientHost::Android]));
+    let formatted = format_program(&parse_str(&program(header)).expect("parse"));
+    assert!(formatted.contains("hosts: [web, android]"), "{formatted}");
+    assert_eq!(parse_and_lower_str(&formatted).expect("reparse").hosts, schema.hosts);
+    let text = orbital_lolo::schema_to_lolo(&schema).expect("schema_to_lolo");
+    assert_eq!(parse_and_lower_str(&text).expect("lower the unlowered text").hosts, schema.hosts);
+}
+
+#[test]
+fn control_no_hosts_modifier_writes_no_hosts_key() {
+    let schema = parse_and_lower_str(&program("app std-home [version: \"1.0.0\"]\n")).expect("lower");
+    assert_eq!(schema.hosts, None);
+    assert!(serde_json::to_value(&schema).unwrap().get("hosts").is_none());
+}
+
+#[test]
+fn a_host_the_language_does_not_know_or_names_twice_is_rejected() {
+    let unknown = parse_and_lower_str(&program("app std-home [version: \"1.0.0\", hosts: [web, server]]\n")).unwrap_err().to_string();
+    assert!(unknown.contains("ORB_L_OPTION_UNKNOWN") && unknown.contains("server"), "{unknown}");
+    let twice = parse_and_lower_str(&program("app std-home [version: \"1.0.0\", hosts: [web, web]]\n")).unwrap_err().to_string();
+    assert!(twice.contains("ORB_L_OPTION_DUPLICATE"), "{twice}");
+}

@@ -90,6 +90,8 @@ pub struct AppHeader {
     pub egress: Vec<String>,
     /// `inbound: ["name", …]` — the hook names (`/api/hooks/<name>`) the program accepts.
     pub inbound: Vec<String>,
+    /// `hosts: [web, android, …]` — the client hosts the program targets; every host when empty.
+    pub hosts: Vec<orbital_core_base::client_hosts::ClientHost>,
     /// `fs:` / `exec:` / `net:` / `env:` / `stdio:` / `sys:` / `desktop:` — the `os/` grants of every orbital.
     pub os_grants: orbital_core_base::os_grants::OsGrants,
     /// `deployment: { unit: [Orbital, …] }`, units in source order.

@@ -33,6 +33,7 @@ pub(crate) const APP_MODIFIERS: &[&str] = &[
     "signUp",
     "egress",
     "inbound",
+    "hosts",
     "store",
     "fs",
     "exec",
@@ -667,6 +668,7 @@ impl Parser {
                 store: None,
                 egress: Vec::new(),
                 inbound: Vec::new(),
+                hosts: Vec::new(),
                 os_grants: orbital_core_base::os_grants::OsGrants::default(),
                 deployment: Vec::new(),
                 public: None,
@@ -748,6 +750,7 @@ impl Parser {
         let mut store = None;
         let mut egress = Vec::new();
         let mut inbound = Vec::new();
+        let mut hosts = Vec::new();
         let mut os_grants = orbital_core_base::os_grants::OsGrants::default();
         let mut deployment = Vec::new();
         let mut public = None;
@@ -766,6 +769,7 @@ impl Parser {
                     "signUp" => sign_up = p.parse_option_boolean(key)?,
                     "egress" => egress = p.parse_string_items(key)?,
                     "inbound" => inbound = p.parse_string_items(key)?,
+                    "hosts" => hosts = p.parse_host_items()?,
                     "store" => store = Some(p.expect_ident()?),
                     "deployment" => deployment = p.parse_deployment()?,
                     grant if grants::GRANT_KEYS.contains(&grant) => {
@@ -845,6 +849,7 @@ impl Parser {
             store,
             egress,
             inbound,
+            hosts,
             os_grants,
             deployment,
             public,
@@ -901,6 +906,39 @@ impl Parser {
     }
 
     /// `[en, ar, sl]` — the `locales` value.
+    /// `hosts: [web, android, …]`: each a client host the language knows.
+    fn parse_host_items(&mut self) -> Result<Vec<orbital_core_base::client_hosts::ClientHost>, ParseError> {
+        use orbital_core_base::client_hosts::ClientHost;
+        self.expect_kind(&TokenKind::LBracket, "[")?;
+        let mut hosts = Vec::new();
+        loop {
+            self.skip_newlines();
+            if matches!(self.peek(), TokenKind::RBracket) {
+                self.advance();
+                break;
+            }
+            let span = self.peek_span();
+            let name = self.expect_ident()?;
+            let Some(host) = ClientHost::parse(&name) else {
+                return Err(ParseError::UnknownOption {
+                    key: name,
+                    context: "hosts",
+                    valid: ClientHost::ALL.iter().map(|host| host.as_str()).collect::<Vec<_>>().join(", "),
+                    span,
+                });
+            };
+            if hosts.contains(&host) {
+                return Err(ParseError::DuplicateOption { key: name, context: "hosts", span });
+            }
+            hosts.push(host);
+            self.skip_newlines();
+            if matches!(self.peek(), TokenKind::Comma) {
+                self.advance();
+            }
+        }
+        Ok(hosts)
+    }
+
     fn parse_locale_items(&mut self) -> Result<Vec<String>, ParseError> {
         self.expect_kind(&TokenKind::LBracket, "[")?;
         let mut locales = Vec::new();
