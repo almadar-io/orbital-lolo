@@ -47,7 +47,7 @@ fn random_bytes_lowers_to_the_contract_form() {
     let effects = effects_of(&program("(random-bytes 32 { emit: { success: DRAWN, failure: DRAW_FAILED } })"));
     assert_eq!(
         effects,
-        vec![json!(["random-bytes", 32.0, { "emit": { "success": "DRAWN", "failure": "DRAW_FAILED" } }])]
+        vec![json!(["random-bytes", 32, { "emit": { "success": "DRAWN", "failure": "DRAW_FAILED" } }])]
     );
 }
 
@@ -65,7 +65,7 @@ fn the_credential_effects_lower_with_the_knob_binding() {
 
 #[test]
 fn control_options_are_optional() {
-    assert_eq!(effects_of(&program("(random-bytes 8)")), vec![json!(["random-bytes", 8.0])]);
+    assert_eq!(effects_of(&program("(random-bytes 8)")), vec![json!(["random-bytes", 8])]);
 }
 
 #[test]

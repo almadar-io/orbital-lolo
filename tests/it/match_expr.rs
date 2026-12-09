@@ -157,8 +157,8 @@ fn match_desugars_byte_equivalent_to_hand_written_nested_if() {
             [
                 "if",
                 ["==", "@entity.op", "set"],
-                3.0,
-                ["if", ["==", "@entity.op", "del"], 1.0, 0.0]
+                3,
+                ["if", ["==", "@entity.op", "del"], 1, 0]
             ]
         ]])
     );
@@ -215,7 +215,7 @@ fn int_arm_produces_a_typed_number_literal() {
         serde_json::json!([
             "set",
             "@entity.label",
-            ["if", ["==", "@entity.priority", 1.0], "one", "other"]
+            ["if", ["==", "@entity.priority", 1], "one", "other"]
         ])
     );
 }
@@ -491,7 +491,7 @@ fn let_binding_named_match_is_not_mistaken_for_match_sugar() {
             [
                 "let",
                 [
-                    ["match", ["array/first", [1.0, 2.0, 3.0]]],
+                    ["match", ["array/first", [1, 2, 3]]],
                     ["isMatch", ["!=", "@match", null]]
                 ],
                 ["if", "@isMatch", "found", "missing"]

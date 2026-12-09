@@ -546,8 +546,6 @@ pub struct TraitOverride {
     pub linked_entity: Option<String>,
     /// `UpstreamTrait [client]`: replaces the imported trait's dispatch mode.
     pub dispatch: Option<TraitDispatch>,
-    /// `UpstreamTrait [program]` / `[row]`: replaces the imported trait's step owner.
-    pub owner: Option<TraitOwner>,
     /// Bracket words outside the dispatch modes; lowering rejects each.
     pub retired_words: Vec<RetiredWord>,
     pub body: TraitRefBody,
@@ -1066,14 +1064,6 @@ pub enum TraitDispatch {
     Server,
 }
 
-/// Who owns a trait's steps, declared in the header bracket: `[program]` or `[row]`.
-/// No word is the viewer, which is what a `[client]` trait always is.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TraitOwner {
-    Program,
-    Row,
-}
-
 /// A `trait` declaration: an inline state machine bound to an entity, or a
 /// reference to an imported trait with call-site overrides.
 #[derive(Debug, Clone)]
@@ -1103,8 +1093,6 @@ pub struct Trait {
     pub entity_binding_synonyms: Option<String>,
     /// `[client]` / `[server]` header word; `None` is undeclared (server).
     pub dispatch: Option<TraitDispatch>,
-    /// `[program]` / `[row]` header word; `None` is the viewer.
-    pub owner: Option<TraitOwner>,
     /// Header words outside the dispatch modes; lowering rejects each.
     pub retired_words: Vec<RetiredWord>,
     pub initial_state: Option<String>,

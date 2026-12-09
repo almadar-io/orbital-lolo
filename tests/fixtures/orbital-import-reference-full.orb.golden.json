@@ -7,7 +7,7 @@
       "reference": {
         "config": {
           "pageSize": {
-            "default": 50.0,
+            "default": 50,
             "nullable": false,
             "type": "unknown"
           }

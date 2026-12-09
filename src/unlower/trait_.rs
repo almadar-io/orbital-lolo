@@ -30,7 +30,6 @@ fn empty_trait(name: &str) -> Trait {
         entity_binding_description: None,
         entity_binding_synonyms: None,
         dispatch: None,
-        owner: None,
         retired_words: Vec::new(),
         initial_state: None,
         states: Vec::new(),
@@ -92,13 +91,6 @@ pub(super) fn unlower_dispatch(mode: &DispatchMode) -> TraitDispatch {
     }
 }
 
-pub(super) fn unlower_owner(owner: &orbital_core_base::schema::StepOwner) -> crate::ast::TraitOwner {
-    match owner {
-        orbital_core_base::schema::StepOwner::Program => crate::ast::TraitOwner::Program,
-        orbital_core_base::schema::StepOwner::Row => crate::ast::TraitOwner::Row,
-    }
-}
-
 pub(super) fn trait_reference(
     t: &TraitReference,
 ) -> Result<(Trait, Vec<EventAlias>), UnlowerError> {
@@ -115,7 +107,6 @@ pub(super) fn trait_reference(
             emits_scope,
             type_args,
             dispatch,
-            owner,
             ..
         } => {
             let reference = reference
@@ -127,7 +118,6 @@ pub(super) fn trait_reference(
             let mut tr = empty_trait(&name);
             tr.linked_entity = linked_entity.clone();
             tr.dispatch = dispatch.as_ref().map(unlower_dispatch);
-            tr.owner = owner.as_ref().map(unlower_owner);
             tr.listens = listens.iter().flatten().map(cross_listen).collect();
             if let Some(args) = type_args {
                 let mut flat: Vec<String> = Vec::new();
@@ -316,7 +306,6 @@ pub(super) fn trait_definition(
     tr.linked_entity = td.linked_entity.clone();
     tr.entity_rebindable = td.entity_rebindable == Some(true);
     tr.dispatch = td.dispatch.as_ref().map(unlower_dispatch);
-    tr.owner = td.owner.as_ref().map(unlower_owner);
     tr.type_params = td
         .type_params
         .iter()

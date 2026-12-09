@@ -49,7 +49,7 @@ fn a_tuple_member_and_knob_lower_as_tuple_types() {
         assert_eq!(position["properties"][slot]["name"], slot, "a slot is a field, named by its index: {c}");
     }
     assert_eq!(c["pos"]["type"], "[number, number]", "{c}");
-    assert_eq!(c["pos"]["default"], serde_json::json!([4.0, 5.0]), "{c}");
+    assert_eq!(c["pos"]["default"], serde_json::json!([4, 5]), "{c}");
 }
 
 #[test]

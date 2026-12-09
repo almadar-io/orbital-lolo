@@ -14,7 +14,6 @@ pub(crate) fn lower_page_decl(p: &Page) -> Result<PageRef, LowerError> {
                     .iter()
                     .map(|name| TraitReference::Reference {
                         dispatch: None,
-                        owner: None,
                         id: None,
                         reference: Some(name.clone()),
                         name: None,
@@ -150,7 +149,6 @@ pub(crate) fn lower_page(p: &Page) -> Result<PageRef, LowerError> {
                 .iter()
                 .map(|name| TraitReference::Reference {
                     dispatch: None,
-                    owner: None,
                     id: None,
                     reference: Some(name.clone()),
                     name: None,

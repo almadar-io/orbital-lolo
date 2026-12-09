@@ -2,6 +2,7 @@ mod access_waiver;
 mod authoring_hint_diagnostics;
 mod bare_binding_reference;
 mod borrowed_payload_row;
+mod call_site_listen_route;
 mod behavior_package_contracts;
 mod config_knob_read;
 mod config_ref_type;

@@ -15,7 +15,7 @@
             "type": "string"
           },
           {
-            "default": 0.0,
+            "default": 0,
             "description": "Overtime hours",
             "name": "overtimeHours",
             "nullable": false,

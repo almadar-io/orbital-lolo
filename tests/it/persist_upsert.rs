@@ -72,7 +72,7 @@ fn a_delete_where_guard_lowers_to_the_options_lambda_and_round_trips() {
     );
     let effect = save_effect(&src);
     assert_eq!((effect[1].as_str(), effect[3].as_str()), (Some("delete"), Some("mix")), "{effect}");
-    assert_eq!(effect[4]["where"], serde_json::json!(["fn", "row", ["=", "@row.level", 3.0]]), "{effect}");
+    assert_eq!(effect[4]["where"], serde_json::json!(["fn", "row", ["=", "@row.level", 3]]), "{effect}");
     let schema = parse_and_lower_str(&src).expect("program lowers");
     let printed = schema_to_lolo(&schema).expect("unlowers");
     assert_eq!(save_effect(&printed), effect, "{printed}");

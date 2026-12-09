@@ -214,7 +214,6 @@ pub(crate) fn lower_orbital_reference(
                         crate::error::trait_header_word_error(&word.word).located_exact(word.span)
                     );
                 }
-                super::r#trait::check_owner_dispatch(t.dispatch, t.owner, t.span)?;
                 let ref_data = TraitRefData {
                     reference: t.trait_name.clone(),
                     name_override: None,
@@ -239,7 +238,6 @@ pub(crate) fn lower_orbital_reference(
                         listens: lowered.listens,
                         emits_scope: lowered.emits_scope,
                         dispatch: t.dispatch.map(super::r#trait::lower_dispatch),
-                        owner: t.owner.map(super::r#trait::lower_owner),
                     },
                 );
             }

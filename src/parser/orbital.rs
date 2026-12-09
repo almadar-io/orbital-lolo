@@ -592,15 +592,15 @@ impl Parser {
             } else {
                 None
             };
-            let (dispatch, owner, retired_words) = if matches!(self.peek(), TokenKind::LBracket) {
+            let (dispatch, retired_words) = if matches!(self.peek(), TokenKind::LBracket) {
                 self.parse_trait_header_words()?
             } else {
-                (None, None, Vec::new())
+                (None, Vec::new())
             };
             let name_span = self.peek_span();
             let body = if matches!(self.peek(), TokenKind::LBrace) {
                 self.parse_trait_ref_body()?
-            } else if dispatch.is_some() || owner.is_some() || !retired_words.is_empty() {
+            } else if dispatch.is_some() || !retired_words.is_empty() {
                 TraitRefBody::default()
             } else {
                 self.parse_trait_ref_body()?
@@ -617,7 +617,6 @@ impl Parser {
                 trait_name,
                 linked_entity,
                 dispatch,
-                owner,
                 retired_words,
                 body,
                 span: self.scoped_span(span),

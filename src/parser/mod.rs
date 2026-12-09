@@ -1332,12 +1332,6 @@ impl Parser {
                         .and_then(|p| traits.iter().find(|t| t.name == p))
                         .and_then(|t| t.dispatch.clone());
                 }
-                if fragment.owner.is_none() {
-                    fragment.owner = producer
-                        .as_deref()
-                        .and_then(|p| traits.iter().find(|t| t.name == p))
-                        .and_then(|t| t.owner);
-                }
                 traits.push(fragment);
             }
             let inline_page_count = pages.iter().filter(|p| p.reference.is_none()).count();

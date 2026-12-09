@@ -700,7 +700,6 @@ impl Parser {
             entity_binding_description: None,
             entity_binding_synonyms: None,
             dispatch: None,
-            owner: None,
             retired_words: Vec::new(),
             initial_state: None,
             states: Vec::new(),

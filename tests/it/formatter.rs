@@ -1498,7 +1498,7 @@ fn binding_annotation_program(header_words: &str, annotations: &str) -> String {
 
 #[test]
 fn a_trait_binding_annotation_prints_where_the_parser_reads_it() {
-    for words in ["", " [client]", " [program]", " [row]"] {
+    for words in ["", " [client]", " [server]"] {
         let source = binding_annotation_program(
             words,
             "    @description \"the tracked record\"\n    @synonyms \"track X / audit X\"\n",

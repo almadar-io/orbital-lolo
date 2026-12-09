@@ -253,13 +253,27 @@ fn live_lowering(path: &Path, packages: &[BehaviorPackage], want_program: bool) 
         static LOWERING: std::cell::RefCell<std::collections::HashSet<PathBuf>> = Default::default();
     }
     let label = path.display().to_string();
-    let source = orbital_core_base::read_set::read_to_string(path)
-        .map_err(|e| crate::LoloError::Io { path: label.clone(), message: e.to_string() })?;
-    let hash: [u8; 32] = Sha256::digest(source.as_bytes()).into();
     let key: LiveKey = (
         path.to_path_buf(),
         packages.iter().map(|p| (p.name.clone(), p.version.clone(), p.root.clone(), p.lolo_source.clone())).collect(),
     );
+    if orbital_core_base::read_set::is_immutable(path) {
+        let mut cache = live_cache().lock().expect("live lowering cache poisoned");
+        let hit = cache.entries.get(&key).filter(|e| e.reads.is_current()).map(|e| (e.schema.clone(), Arc::clone(&e.behavior), e.reads.clone()));
+        if let Some((schema, behavior, reads)) = hit {
+            if !want_program || schema.is_some() {
+                orbital_core_base::read_set::note(path);
+                reads.replay();
+                if schema.is_some() {
+                    cache.touch(&key);
+                }
+                return Ok(LiveLowering::Lowered(schema, behavior));
+            }
+        }
+    }
+    let source = orbital_core_base::read_set::read_to_string(path)
+        .map_err(|e| crate::LoloError::Io { path: label.clone(), message: e.to_string() })?;
+    let hash: [u8; 32] = Sha256::digest(source.as_bytes()).into();
     {
         let mut cache = live_cache().lock().expect("live lowering cache poisoned");
         let hit = cache.entries.get(&key).filter(|e| e.hash == hash && e.reads.is_current()).map(|e| (e.schema.clone(), Arc::clone(&e.behavior), e.reads.clone()));
@@ -769,6 +783,30 @@ mod tests {
         }
         assert!(kept_programs() <= LOWERED_PROGRAMS_KEPT, "{} programs kept", kept_programs());
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_file_under_an_immutable_root_is_lowered_once_into_the_snapshot_and_never_read_again() {
+        let frozen = std::env::temp_dir().join(format!("orb-live-immutable-{}", std::process::id()));
+        let live = std::env::temp_dir().join(format!("orb-live-mutable-{}", std::process::id()));
+        for dir in [&frozen, &live] {
+            let _ = std::fs::remove_dir_all(dir);
+            std::fs::create_dir_all(dir).expect("dir");
+        }
+        let _ = orbital_core_base::read_set::declare_immutable_roots(vec![frozen.clone()]);
+        let std = minimal_std(&frozen);
+        let (inside, outside) = (tiny(&frozen, "snap"), tiny(&live, "ctrl"));
+        let first = serde_json::to_value(lower_live_file(&inside, &std).expect("lowers")).expect("json");
+        let control = serde_json::to_value(lower_live_file(&outside, &std).expect("lowers")).expect("json");
+        std::fs::write(&inside, std::fs::read_to_string(&inside).unwrap().replace("Osnap", "Ochanged")).expect("write");
+        std::fs::write(&outside, std::fs::read_to_string(&outside).unwrap().replace("Octrl", "Ochanged")).expect("write");
+        let again = serde_json::to_value(lower_live_file(&inside, &std).expect("lowers")).expect("json");
+        let control_again = serde_json::to_value(lower_live_file(&outside, &std).expect("lowers")).expect("json");
+        assert_eq!(first, again, "a file under an immutable root is served from the snapshot, not read again");
+        assert_ne!(control, control_again, "control: a file outside it is read again and its change is seen");
+        for dir in [&frozen, &live] {
+            let _ = std::fs::remove_dir_all(dir);
+        }
     }
 
     #[test]

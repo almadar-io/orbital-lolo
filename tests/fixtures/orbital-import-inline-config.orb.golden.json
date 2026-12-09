@@ -4,13 +4,13 @@
     {
       "config": {
         "pageSize": {
-          "default": 10.0,
+          "default": 10,
           "label": "Items per page",
           "nullable": false,
           "type": "int"
         },
         "reminderOffsetHours": {
-          "default": 24.0,
+          "default": 24,
           "label": "Reminder lead time",
           "nullable": false,
           "tier": "primary",

@@ -55,7 +55,7 @@ fn a_compound_at_expression_lowers_to_the_operator_call() {
         ))
         .unwrap(),
     );
-    assert_eq!(tick["at"], json!(["time/add", "@entity.startedAt", 500.0, "ms"]), "{tick}");
+    assert_eq!(tick["at"], json!(["time/add", "@entity.startedAt", 500, "ms"]), "{tick}");
     assert!(tick["interval"].is_null(), "{tick}");
 }
 

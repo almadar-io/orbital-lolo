@@ -522,7 +522,6 @@ pub(super) fn orbital(o: &CoreOrbital, global: &AliasShapes) -> Result<Orbital, 
                 trait_name: name.clone(),
                 linked_entity: o.linked_entity.clone(),
                 dispatch: o.dispatch.as_ref().map(super::trait_::unlower_dispatch),
-                owner: o.owner.as_ref().map(super::trait_::unlower_owner),
                 retired_words: Vec::new(),
                 body: crate::ast::TraitRefBody {
                     events: o.events.as_ref().map(sorted_str_pairs).unwrap_or_default(),

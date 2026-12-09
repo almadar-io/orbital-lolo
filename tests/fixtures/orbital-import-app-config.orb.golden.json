@@ -8,7 +8,7 @@
       "type": "string"
     },
     "pageSize": {
-      "default": 10.0,
+      "default": 10,
       "nullable": false,
       "tier": "presentation",
       "type": "int"

@@ -511,14 +511,6 @@ pub(crate) fn trait_header_word_error(word: &str) -> LowerError {
     }
 }
 
-/// The error for a `[client]` trait that also declares an owner word.
-pub(crate) fn client_owner_error() -> LowerError {
-    LowerError::Coded {
-        code: "ORB_T_CLIENT_OWNER",
-        message: "a `[client]` trait is the viewer's; it cannot declare `program`/`row`".to_string(),
-    }
-}
-
 /// The message for a retired entity header word, `None` for a word that was never one.
 pub(crate) fn retired_entity_word_message(word: &str) -> String {
     match word {

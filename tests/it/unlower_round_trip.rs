@@ -510,7 +510,7 @@ fn import_body_trait_dispatch_overrides_round_trip() {
     let Some(options) = monorepo_options() else {
         return;
     };
-    let body = "  traits {\n    NoteList [client]\n    NoteJob [program]\n    NoteForm -> Note [server] {\n      config { submitLabel: \"Save\" }\n    }\n  }\n";
+    let body = "  traits {\n    NoteList [client]\n    NoteForm -> Note [server] {\n      config { submitLabel: \"Save\" }\n    }\n  }\n";
     round_trip(&import(body), &options).unwrap();
 }
 
@@ -909,7 +909,7 @@ fn propositions_on_real_declarations_lower_into_the_ir_and_round_trip() {
     let orbital = &json["orbitals"][0];
     assert_eq!(
         orbital["entity"]["invariants"],
-        serde_json::json!([[">=", "@entity.balance", 0.0]]),
+        serde_json::json!([[">=", "@entity.balance", 0]]),
         "{}",
         orbital["entity"]
     );
@@ -922,7 +922,7 @@ fn propositions_on_real_declarations_lower_into_the_ir_and_round_trip() {
         .unwrap();
     assert_eq!(
         active["holds"],
-        serde_json::json!([">=", "@entity.balance", 0.0]),
+        serde_json::json!([">=", "@entity.balance", 0]),
         "{active}"
     );
     let spend = sm["transitions"]
