@@ -467,14 +467,14 @@ impl LoloContracts {
             .std
             .keys()?
             .into_iter()
-            .map(|k| (format!("std/behaviors/{k}"), k))
+            .map(|k| (import_path(STD_PREFIX, &k), k))
             .collect();
         for (_, prefix, slice) in &self.others {
             out.extend(
                 slice
                     .keys()?
                     .into_iter()
-                    .map(|k| (format!("{prefix}/{k}"), k)),
+                    .map(|k| (import_path(prefix, &k), k)),
             );
         }
         out.sort();
@@ -644,6 +644,17 @@ impl Behavior {
     }
 }
 
+/// The path a `uses … from "…"` line imports behavior `key` of the package
+/// with `orb.prefix` `prefix` by: std's as `std/behaviors/<key>`, another
+/// package's as `<prefix>/<key>`.
+pub fn import_path(prefix: &str, key: &str) -> String {
+    if prefix == STD_PREFIX {
+        format!("std/behaviors/{key}")
+    } else {
+        format!("{prefix}/{key}")
+    }
+}
+
 /// Behavior key from a `uses … from "<path>"` path: the last path segment
 /// minus an `.orb`/`.lolo` extension (`std/behaviors/std-modal` → `std-modal`,
 /// browse form `@std/ui/core/atoms/std-stats.lolo` → `std-stats`). Local-file
@@ -658,6 +669,19 @@ pub fn behavior_key_from_path(path: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn std_imports_as_std_behaviors_and_another_package_by_its_prefix() {
+        assert_eq!(
+            import_path("almadar-std", "std-stat-band"),
+            "std/behaviors/std-stat-band"
+        );
+        assert_eq!(
+            import_path("almadar-behaviors", "std-orb-docex-tasks"),
+            "almadar-behaviors/std-orb-docex-tasks"
+        );
+    }
+
 
     fn live_tree(name: &str) -> PathBuf {
         let root = std::env::temp_dir().join(format!("orb-live-slice-{name}-{}", std::process::id()));

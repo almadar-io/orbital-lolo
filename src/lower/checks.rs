@@ -2293,10 +2293,13 @@ pub(crate) fn check_behavior_contracts(
             match kind {
                 "traits" => {
                     let Some(tc) = beh.trait_contract(member) else {
+                        let mut declares: Vec<String> = beh.traits.keys().cloned().collect();
+                        declares.sort();
                         return Err(LowerError::UnknownTraitRef {
                             reference: ref_str.clone(),
                             member: member.to_string(),
                             behavior: key.clone(),
+                            declares,
                         });
                     };
                     // 3.3 row-constraints (inline-entity targets only).

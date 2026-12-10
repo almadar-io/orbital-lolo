@@ -894,12 +894,15 @@ pub enum LowerError {
     /// ref-resolution error.
     #[error(
         "trait reference {reference:?} names trait {member:?}, but behavior {behavior:?} \
-         does not declare it — check the name with `orb reference`"
+         does not declare it; {} — check the name with `orb reference`",
+        if declares.is_empty() { "it declares no traits".to_string() } else { format!("it declares {}", declares.join(", ")) }
     )]
     UnknownTraitRef {
         reference: String,
         member: String,
         behavior: String,
+        /// The traits the behavior does declare, in name order.
+        declares: Vec<String>,
     },
 
     /// `uses`-imported page reference `Alias.pages.X` names a page the imported

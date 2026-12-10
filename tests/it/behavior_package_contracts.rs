@@ -156,6 +156,65 @@ fn an_unknown_member_on_a_live_package_behavior_is_a_hard_error() {
 }
 
 #[test]
+fn an_unknown_trait_error_lists_the_traits_the_behavior_declares() {
+    let tmp = TempDir::new().unwrap();
+    let behaviors: &[(&str, &[&str])] = &[("fake-test-widget", &["Other", "Basic"])];
+    let pkg = package(
+        tmp.path(),
+        "@almadar-io/behaviors",
+        "almadar-behaviors",
+        "0.0.1",
+        behaviors,
+        true,
+    );
+    let options = LowerOptions {
+        packages: vec![minimal_std_package(tmp.path()), pkg],
+        ..Default::default()
+    };
+
+    let err = lower_error(
+        &using_lolo("almadar-behaviors/fake-test-widget", "NotReal"),
+        &options,
+    );
+    assert!(
+        matches!(&err, LowerError::UnknownTraitRef { declares, .. }
+            if declares == &["Basic".to_string(), "Other".to_string()]),
+        "expected the declared traits in name order, got {err}"
+    );
+    assert!(
+        err.to_string().contains("it declares Basic, Other"),
+        "got {err}"
+    );
+}
+
+#[test]
+fn control_an_unknown_trait_on_a_behavior_with_no_traits_says_it_declares_none() {
+    let tmp = TempDir::new().unwrap();
+    let behaviors: &[(&str, &[&str])] = &[("fake-test-widget", &[])];
+    let pkg = package(
+        tmp.path(),
+        "@almadar-io/behaviors",
+        "almadar-behaviors",
+        "0.0.1",
+        behaviors,
+        true,
+    );
+    let options = LowerOptions {
+        packages: vec![minimal_std_package(tmp.path()), pkg],
+        ..Default::default()
+    };
+
+    let err = lower_error(
+        &using_lolo("almadar-behaviors/fake-test-widget", "NotReal"),
+        &options,
+    );
+    assert!(
+        err.to_string().contains("it declares no traits"),
+        "got {err}"
+    );
+}
+
+#[test]
 fn the_same_behavior_name_in_two_non_std_packages_is_ambiguous() {
     let tmp = TempDir::new().unwrap();
     let behaviors: &[(&str, &[&str])] = &[("shared-widget", &["Basic"])];
