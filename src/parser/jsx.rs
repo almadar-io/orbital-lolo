@@ -135,6 +135,7 @@ impl Parser {
             match self.peek().clone() {
                 TokenKind::Identifier(s) if s == ">" || s == "/" => break,
                 TokenKind::Identifier(name) => {
+                    let name_span = self.peek_span();
                     // The prop's pointer spans the whole attribute, `name={value}`.
                     let value = self.with_trail_seg(format!(".{name}"), |p| {
                         let slot = p.reserve_expr_span();
@@ -149,6 +150,14 @@ impl Parser {
                         p.widen_reserved_span(slot);
                         Ok(value)
                     })?;
+                    if attrs.iter().any(|(seen, _)| seen == &name) {
+                        return Err(ParseError::InvalidSExpr {
+                            message: format!(
+                                "ELOLO_DUPLICATE_KEY: attribute `{name}` is given twice on this element; only one value can be kept"
+                            ),
+                            span: name_span,
+                        });
+                    }
                     attrs.push((name, value));
                 }
                 other => {

@@ -35,7 +35,9 @@ fn std_modal_contract_is_derived_from_its_lolo() {
         ("mode", "string"),
         ("relationOptions", "Map<string,SExpr>"),
         ("relationScopes", "Map<string,string>"),
+        ("reopenOnOpen", "boolean"),
         ("savedMessage", "string"),
+        ("submitLabel", "string"),
         ("title", "string"),
     ];
     let expect: Vec<(String, String)> = expect.iter().map(|(a, b)| (a.to_string(), b.to_string())).collect();

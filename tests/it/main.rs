@@ -8,6 +8,7 @@ mod config_ref_type;
 mod contract_dev_gate;
 mod contracts_cache;
 mod declared_input;
+mod duplicate_key;
 mod effect_row;
 mod entity_config_type_through_alias;
 mod event_address_type;

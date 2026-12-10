@@ -732,6 +732,7 @@ impl Parser {
                 });
             }
             // Key: identifier or string.
+            let key_span = self.peek_span();
             let key = match self.peek().clone() {
                 TokenKind::Identifier(s) => {
                     self.advance();
@@ -752,6 +753,14 @@ impl Parser {
             self.pattern_type_value = key == "type";
             let value = self.with_trail_seg(format!(".{key}"), |p| p.parse_sexpr_or_value())?;
             self.pattern_type_value = false;
+            if map.contains_key(key.as_str()) {
+                return Err(ParseError::InvalidSExpr {
+                    message: format!(
+                        "ELOLO_DUPLICATE_KEY: key `{key}` is given twice in this object; only one value can be kept"
+                    ),
+                    span: key_span,
+                });
+            }
             map.insert(key.into(), value);
             if matches!(self.peek(), TokenKind::Comma) {
                 self.advance();
