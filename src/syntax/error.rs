@@ -367,6 +367,14 @@ impl ParseError {
                 Some("this block belongs INSIDE a `trait <Name> { … }`, but the parser is at orbital level — an extra `}` above closed the trait early".to_string()),
                 Some("remove the surplus `}` above this line (re-count braces from the trait header down), or move this block back inside the trait".to_string()),
             ),
+            // G-ORB-700: `pages { … }` is the orbital-reference form, copied into a plain orbital.
+            ParseError::UnexpectedToken { expected, got, .. }
+                if expected.contains("uses, expects, type, entity, trait, page")
+                    && got.contains("Identifier(\"pages\")") =>
+            (
+                Some("`pages { … }` is written only in an orbital that references another one (`orbital X = Alias.orbitals.Y { pages { … } }`); a plain `orbital Name { … }` declares each page on its own line: `page \"/path\" -> TraitName`".to_string()),
+                Some("replace the block with one line per page: `page \"/path\" -> TraitName`".to_string()),
+            ),
             // Same failure one scope up (C-EARLY-TRAIT-CLOSE's orbital-level
             // cousin, observed live: `page` at file level after a surplus `}`
             // closed the orbital — the snippet shows the stranded declaration
@@ -902,12 +910,18 @@ pub enum LowerError {
     /// ref-resolution error.
     #[error(
         "trait reference {reference:?} names trait {member:?}, but behavior {behavior:?} \
-         does not declare it — check the name with `orb reference`"
+         does not declare it; {} — {}",
+        if declares.is_empty() { "it declares no traits".to_string() } else { format!("it declares {}", declares.join(", ")) },
+        if declared_by.is_empty() { "check the name with `orb reference`".to_string() } else { format!("{member} is declared by {}: if that is the behavior you meant, import it on the `uses` line", declared_by.join(", ")) }
     )]
     UnknownTraitRef {
         reference: String,
         member: String,
         behavior: String,
+        /// The traits the behavior does declare, in name order.
+        declares: Vec<String>,
+        /// The import paths of the installed behaviors that do declare `member`, in path order.
+        declared_by: Vec<String>,
     },
 
     /// `uses`-imported page reference `Alias.pages.X` names a page the imported

@@ -156,6 +156,88 @@ fn an_unknown_member_on_a_live_package_behavior_is_a_hard_error() {
 }
 
 #[test]
+fn an_unknown_trait_error_lists_the_traits_the_behavior_declares() {
+    let tmp = TempDir::new().unwrap();
+    let behaviors: &[(&str, &[&str])] = &[("fake-test-widget", &["Other", "Basic"])];
+    let pkg = package(
+        tmp.path(),
+        "@almadar-io/behaviors",
+        "almadar-behaviors",
+        "0.0.1",
+        behaviors,
+        true,
+    );
+    let options = LowerOptions {
+        packages: vec![minimal_std_package(tmp.path()), pkg],
+        ..Default::default()
+    };
+
+    let err = lower_error(
+        &using_lolo("almadar-behaviors/fake-test-widget", "NotReal"),
+        &options,
+    );
+    assert!(
+        matches!(&err, LowerError::UnknownTraitRef { declares, .. }
+            if declares == &["Basic".to_string(), "Other".to_string()]),
+        "expected the declared traits in name order, got {err}"
+    );
+    assert!(
+        err.to_string().contains("it declares Basic, Other"),
+        "got {err}"
+    );
+}
+
+#[test]
+fn an_unknown_trait_error_names_the_installed_behavior_that_declares_it() {
+    let tmp = TempDir::new().unwrap();
+    let behaviors: &[(&str, &[&str])] = &[("fake-test-widget", &["Basic"]), ("fake-test-band", &["BandRender"])];
+    let pkg = package(tmp.path(), "@almadar-io/behaviors", "almadar-behaviors", "0.0.1", behaviors, true);
+    let options = LowerOptions { packages: vec![minimal_std_package(tmp.path()), pkg], ..Default::default() };
+
+    let err = lower_error(&using_lolo("almadar-behaviors/fake-test-widget", "BandRender"), &options);
+    assert!(
+        matches!(&err, LowerError::UnknownTraitRef { declared_by, .. }
+            if declared_by == &["almadar-behaviors/fake-test-band".to_string()]),
+        "expected the behavior that declares BandRender, got {err}"
+    );
+    assert!(err.to_string().contains("BandRender is declared by almadar-behaviors/fake-test-band"), "got {err}");
+
+    let control = lower_error(&using_lolo("almadar-behaviors/fake-test-widget", "NotReal"), &options);
+    assert!(
+        matches!(&control, LowerError::UnknownTraitRef { declared_by, .. } if declared_by.is_empty()),
+        "control: a trait no installed behavior declares names none, got {control}"
+    );
+    assert!(control.to_string().contains("check the name with `orb reference`"), "got {control}");
+}
+
+#[test]
+fn control_an_unknown_trait_on_a_behavior_with_no_traits_says_it_declares_none() {
+    let tmp = TempDir::new().unwrap();
+    let behaviors: &[(&str, &[&str])] = &[("fake-test-widget", &[])];
+    let pkg = package(
+        tmp.path(),
+        "@almadar-io/behaviors",
+        "almadar-behaviors",
+        "0.0.1",
+        behaviors,
+        true,
+    );
+    let options = LowerOptions {
+        packages: vec![minimal_std_package(tmp.path()), pkg],
+        ..Default::default()
+    };
+
+    let err = lower_error(
+        &using_lolo("almadar-behaviors/fake-test-widget", "NotReal"),
+        &options,
+    );
+    assert!(
+        err.to_string().contains("it declares no traits"),
+        "got {err}"
+    );
+}
+
+#[test]
 fn the_same_behavior_name_in_two_non_std_packages_is_ambiguous() {
     let tmp = TempDir::new().unwrap();
     let behaviors: &[(&str, &[&str])] = &[("shared-widget", &["Basic"])];

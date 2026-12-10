@@ -368,6 +368,19 @@ impl Slice {
             Slice::Live(live) => live.keys(),
         }
     }
+
+    fn declares_trait(&self, key: &str, member: &str) -> Result<bool, ContractError> {
+        match self {
+            Slice::Declared(map) => Ok(map.get(key).is_some_and(|b| b.has_trait(member))),
+            Slice::Live(live) => {
+                let Some(file) = live.file(key)? else { return Ok(false) };
+                let source = std::fs::read_to_string(&file)
+                    .map_err(|e| ContractError::Unreadable { root: file.display().to_string(), reason: e.to_string() })?;
+                Ok(crate::parser::parse_str(&source)
+                    .is_ok_and(|program| program.orbitals.iter().any(|o| o.traits.iter().any(|t| t.name == member))))
+            }
+        }
+    }
 }
 
 impl LoloContracts {
@@ -455,6 +468,22 @@ impl LoloContracts {
         Ok(found.map(|(_, behavior)| behavior))
     }
 
+    /// The import paths of every installed behavior that declares a trait named `member`, in path order.
+    /// A behavior whose source does not parse declares nothing here; lowering it reports its own error.
+    pub fn trait_declarers(&self, member: &str) -> Result<Vec<String>, ContractError> {
+        let mut out = Vec::new();
+        let slices = std::iter::once((STD_PREFIX, &self.std)).chain(self.others.iter().map(|(_, prefix, slice)| (prefix.as_str(), slice)));
+        for (prefix, slice) in slices {
+            for key in slice.keys()? {
+                if slice.declares_trait(&key, member)? {
+                    out.push(import_path(prefix, &key));
+                }
+            }
+        }
+        out.sort();
+        Ok(out)
+    }
+
     /// Contracts assembled in memory (tests; callers that already hold the maps).
     pub fn from_parts(
         std: HashMap<String, Behavior>,
@@ -481,14 +510,14 @@ impl LoloContracts {
             .std
             .keys()?
             .into_iter()
-            .map(|k| (format!("std/behaviors/{k}"), k))
+            .map(|k| (import_path(STD_PREFIX, &k), k))
             .collect();
         for (_, prefix, slice) in &self.others {
             out.extend(
                 slice
                     .keys()?
                     .into_iter()
-                    .map(|k| (format!("{prefix}/{k}"), k)),
+                    .map(|k| (import_path(prefix, &k), k)),
             );
         }
         out.sort();
@@ -658,6 +687,17 @@ impl Behavior {
     }
 }
 
+/// The path a `uses … from "…"` line imports behavior `key` of the package
+/// with `orb.prefix` `prefix` by: std's as `std/behaviors/<key>`, another
+/// package's as `<prefix>/<key>`.
+pub fn import_path(prefix: &str, key: &str) -> String {
+    if prefix == STD_PREFIX {
+        format!("std/behaviors/{key}")
+    } else {
+        format!("{prefix}/{key}")
+    }
+}
+
 /// Behavior key from a `uses … from "<path>"` path: the last path segment
 /// minus an `.orb`/`.lolo` extension (`std/behaviors/std-modal` → `std-modal`,
 /// browse form `@std/ui/core/atoms/std-stats.lolo` → `std-stats`). Local-file
@@ -672,6 +712,19 @@ pub fn behavior_key_from_path(path: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn std_imports_as_std_behaviors_and_another_package_by_its_prefix() {
+        assert_eq!(
+            import_path("almadar-std", "std-stat-band"),
+            "std/behaviors/std-stat-band"
+        );
+        assert_eq!(
+            import_path("almadar-behaviors", "std-orb-docex-tasks"),
+            "almadar-behaviors/std-orb-docex-tasks"
+        );
+    }
+
 
     fn live_tree(name: &str) -> PathBuf {
         let root = std::env::temp_dir().join(format!("orb-live-slice-{name}-{}", std::process::id()));

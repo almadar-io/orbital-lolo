@@ -11,6 +11,7 @@ mod contracts_cache;
 mod declared_input;
 mod duplicate_knob_annotation;
 mod duplicate_record_key;
+mod duplicate_key;
 mod effect_row;
 mod entity_config_type_through_alias;
 mod event_address_type;

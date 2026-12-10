@@ -252,3 +252,35 @@ fn semicolon_comments_still_parse() {
     let src = "orbital O {\n  entity E [runtime] {\n    x : number = 0\n  }\n  trait T -> E {\n    initial: idle\n    state idle {\n      ;; handled elsewhere\n      RUN -> idle\n        (set @entity.x 1)\n    }\n  }\n}";
     assert!(parse_str(src).is_ok(), "`;;` comments must stay legal");
 }
+
+#[test]
+fn pages_block_in_a_plain_orbital_gets_page_line_hint() {
+    // G-ORB-700, observed 2026-12-10: a local model copied `pages { … }` from an orbital
+    // reference into a plain orbital and searched for syntax instead of editing the line.
+    let src = "orbital O {\n  entity E [runtime] {\n    id : string!\n  }\n  pages { \"/p\": \"/p\" -> T }\n}";
+    let err = parse_err(src);
+    let (suggestion, fix) = err.hint();
+    assert!(
+        suggestion
+            .as_deref()
+            .is_some_and(|s| s.contains("orbital X = Alias.orbitals.Y")
+                && s.contains("page \"/path\" -> TraitName")),
+        "expected pages hint, got {suggestion:?} for {err:?}"
+    );
+    assert!(fix
+        .as_deref()
+        .is_some_and(|f| f.contains("page \"/path\" -> TraitName")));
+}
+
+#[test]
+fn control_another_unknown_word_in_an_orbital_gets_no_pages_hint() {
+    let src = "orbital O {\n  entity E [runtime] {\n    id : string!\n  }\n  widgets { }\n}";
+    let err = parse_err(src);
+    let (suggestion, _) = err.hint();
+    assert!(
+        !suggestion
+            .as_deref()
+            .is_some_and(|s| s.contains("orbital X = Alias.orbitals.Y")),
+        "unexpected pages hint for {err:?}"
+    );
+}
