@@ -354,6 +354,19 @@ impl Slice {
             Slice::Live(live) => live.keys(),
         }
     }
+
+    fn declares_trait(&self, key: &str, member: &str) -> Result<bool, ContractError> {
+        match self {
+            Slice::Declared(map) => Ok(map.get(key).is_some_and(|b| b.has_trait(member))),
+            Slice::Live(live) => {
+                let Some(file) = live.file(key)? else { return Ok(false) };
+                let source = std::fs::read_to_string(&file)
+                    .map_err(|e| ContractError::Unreadable { root: file.display().to_string(), reason: e.to_string() })?;
+                Ok(crate::parser::parse_str(&source)
+                    .is_ok_and(|program| program.orbitals.iter().any(|o| o.traits.iter().any(|t| t.name == member))))
+            }
+        }
+    }
 }
 
 impl LoloContracts {
@@ -439,6 +452,22 @@ impl LoloContracts {
             }
         }
         Ok(found.map(|(_, behavior)| behavior))
+    }
+
+    /// The import paths of every installed behavior that declares a trait named `member`, in path order.
+    /// A behavior whose source does not parse declares nothing here; lowering it reports its own error.
+    pub fn trait_declarers(&self, member: &str) -> Result<Vec<String>, ContractError> {
+        let mut out = Vec::new();
+        let slices = std::iter::once((STD_PREFIX, &self.std)).chain(self.others.iter().map(|(_, prefix, slice)| (prefix.as_str(), slice)));
+        for (prefix, slice) in slices {
+            for key in slice.keys()? {
+                if slice.declares_trait(&key, member)? {
+                    out.push(import_path(prefix, &key));
+                }
+            }
+        }
+        out.sort();
+        Ok(out)
     }
 
     /// Contracts assembled in memory (tests; callers that already hold the maps).

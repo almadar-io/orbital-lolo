@@ -2300,6 +2300,7 @@ pub(crate) fn check_behavior_contracts(
                             member: member.to_string(),
                             behavior: key.clone(),
                             declares,
+                            declared_by: contracts.trait_declarers(member).map_err(contract_error)?,
                         });
                     };
                     // 3.3 row-constraints (inline-entity targets only).

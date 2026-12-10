@@ -894,8 +894,9 @@ pub enum LowerError {
     /// ref-resolution error.
     #[error(
         "trait reference {reference:?} names trait {member:?}, but behavior {behavior:?} \
-         does not declare it; {} — check the name with `orb reference`",
-        if declares.is_empty() { "it declares no traits".to_string() } else { format!("it declares {}", declares.join(", ")) }
+         does not declare it; {} — {}",
+        if declares.is_empty() { "it declares no traits".to_string() } else { format!("it declares {}", declares.join(", ")) },
+        if declared_by.is_empty() { "check the name with `orb reference`".to_string() } else { format!("{member} is declared by {}: if that is the behavior you meant, import it on the `uses` line", declared_by.join(", ")) }
     )]
     UnknownTraitRef {
         reference: String,
@@ -903,6 +904,8 @@ pub enum LowerError {
         behavior: String,
         /// The traits the behavior does declare, in name order.
         declares: Vec<String>,
+        /// The import paths of the installed behaviors that do declare `member`, in path order.
+        declared_by: Vec<String>,
     },
 
     /// `uses`-imported page reference `Alias.pages.X` names a page the imported
