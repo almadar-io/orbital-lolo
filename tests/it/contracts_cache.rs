@@ -24,3 +24,23 @@ fn unchanged_packages_load_once_and_a_new_lolo_is_seen() {
     let behavior = first.get_behavior("zz-new").unwrap().expect("a new .lolo is derived on demand");
     assert!(behavior.has_trait("ZzBar"));
 }
+
+#[test]
+fn under_an_immutable_root_a_second_open_reads_the_index_and_the_contract_without_touching_the_tree() {
+    let tmp = tempfile::tempdir().unwrap();
+    let root = tmp.path().to_path_buf();
+    let canonical = root.canonicalize().unwrap();
+    orbital_core_base::read_set::declare_immutable_roots(vec![root.clone(), canonical]).expect("this test binary declares the roots once");
+    let pkg = orbital_test_support::fake_package(&root, "@almadar/std", "almadar-std", "1.0.0", &[]);
+    orbital_test_support::link_installed_core(&root, std::path::Path::new(env!("CARGO_MANIFEST_DIR")));
+    std::fs::write(pkg.join("behaviors/lolo/zz-first.lolo"), LOLO.replace("ZzBar", "ZzFirst").replace("ZzOrbital", "ZzOne")).unwrap();
+    let packages = discover(&root, &root.join("store")).unwrap();
+    let contracts = LoloContracts::load_shared(&packages).unwrap();
+    assert!(contracts.get_behavior("zz-first").unwrap().expect("first open").has_trait("ZzFirst"));
+
+    std::fs::write(pkg.join("behaviors/lolo/zz-first.lolo"), LOLO.replace("ZzBar", "ZzEdited").replace("ZzOrbital", "ZzOne")).unwrap();
+    std::fs::write(pkg.join("behaviors/lolo/zz-late.lolo"), LOLO).unwrap();
+    let second = LoloContracts::load_shared(&discover(&root, &root.join("store")).unwrap()).unwrap();
+    assert!(second.get_behavior("zz-first").unwrap().expect("second open").has_trait("ZzFirst"), "the contract is the first open's: the file was not read again");
+    assert!(second.get_behavior("zz-late").unwrap().is_none(), "the folder was not walked again");
+}
