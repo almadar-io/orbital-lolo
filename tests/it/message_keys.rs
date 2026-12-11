@@ -171,6 +171,45 @@ mod format_locale {
     }
 }
 
+/// `currency: "EUR"` names the ISO 4217 currency `format: currency` renders in (owner ruling 2026-12-11: money
+/// showed as USD because nothing declared it).
+mod currency {
+    use super::HOME;
+    use orbital_lolo::{format_program, parse_and_lower_str, parse_str};
+
+    fn with(value: &str) -> String {
+        HOME.replace("locales: [en, ar, sl]]", &format!("locales: [en, ar, sl], currency: \"{value}\"]"))
+    }
+
+    #[test]
+    fn the_currency_lowers_into_the_schema() {
+        let schema = parse_and_lower_str(&with("EUR")).expect("lower");
+        assert_eq!(schema.currency.as_deref(), Some("EUR"));
+        assert!(serde_json::to_string(&schema).unwrap().contains(r#""currency":"EUR""#));
+    }
+
+    #[test]
+    fn control_a_program_without_one_has_none() {
+        let schema = parse_and_lower_str(HOME).expect("lower");
+        assert_eq!(schema.currency, None);
+        assert!(!serde_json::to_string(&schema).unwrap().contains(r#""currency""#));
+    }
+
+    #[test]
+    fn a_code_that_is_not_iso_4217_is_refused() {
+        let err = parse_and_lower_str(&with("eur")).expect_err("lowercase is not an ISO 4217 code");
+        assert!(err.to_string().contains("currency"), "{err}");
+        assert!(parse_and_lower_str(&with("EURO")).is_err());
+    }
+
+    #[test]
+    fn the_formatter_keeps_it() {
+        let printed = format_program(&parse_str(&with("EUR")).expect("parse"));
+        assert!(printed.contains(r#"currency: "EUR""#), "{printed}");
+        assert_eq!(parse_and_lower_str(&printed).expect("lower").currency.as_deref(), Some("EUR"));
+    }
+}
+
 /// `signUp: true` in the app header lets the web sign-in page offer creating an account (owner ruling 2026-12-02);
 /// absent, the program is sign-in only.
 mod sign_up {

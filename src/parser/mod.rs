@@ -30,6 +30,7 @@ pub(crate) const APP_MODIFIERS: &[&str] = &[
     "themes",
     "locales",
     "formatLocale",
+    "currency",
     "signUp",
     "egress",
     "inbound",
@@ -663,6 +664,7 @@ impl Parser {
                 themes: Vec::new(),
                 locales: Vec::new(),
                 format_locale: None,
+                currency: None,
                 sign_up: false,
                 store: None,
                 egress: Vec::new(),
@@ -744,6 +746,7 @@ impl Parser {
         let mut themes = Vec::new();
         let mut locales = Vec::new();
         let mut format_locale = None;
+        let mut currency = None;
         let mut sign_up = false;
         let mut store = None;
         let mut egress = Vec::new();
@@ -763,6 +766,7 @@ impl Parser {
                     "themes" => themes = p.parse_theme_items()?,
                     "locales" => locales = p.parse_locale_items()?,
                     "formatLocale" => format_locale = Some(p.parse_format_locale()?),
+                    "currency" => currency = Some(p.parse_currency()?),
                     "signUp" => sign_up = p.parse_option_boolean(key)?,
                     "egress" => egress = p.parse_string_items(key)?,
                     "inbound" => inbound = p.parse_string_items(key)?,
@@ -841,6 +845,7 @@ impl Parser {
             themes,
             locales,
             format_locale,
+            currency,
             sign_up,
             store,
             egress,
@@ -872,6 +877,22 @@ impl Parser {
             }
         }
         Ok(origins)
+    }
+
+    /// `"EUR"` — the `currency` value: the ISO 4217 code of the app's money.
+    fn parse_currency(&mut self) -> Result<String, ParseError> {
+        let span = self.peek_span();
+        let code = self.parse_option_string("currency")?;
+        if code.len() == 3 && code.chars().all(|c| c.is_ascii_uppercase()) {
+            Ok(code)
+        } else {
+            Err(ParseError::InvalidOptionValue {
+                code: "ORB_L_OPTION_VALUE",
+                key: "currency".to_string(),
+                message: format!("`{code}` is not an ISO 4217 currency code such as \"EUR\" or \"USD\""),
+                span,
+            })
+        }
     }
 
     /// `"sl-SI"` — the `formatLocale` value: a BCP 47 language, an optional script, and a region, which is what
