@@ -297,6 +297,7 @@ pub(crate) fn point_in_time_literal_fits(declared: &str, value: &SExpression) ->
 
 pub(crate) fn type_expr_to_string(ty: &TypeExpr) -> String {
     match ty {
+        TypeExpr::Primitive(s) if s == "bool" => "boolean".to_string(),
         TypeExpr::Primitive(s) | TypeExpr::Named(s) => s.clone(),
         TypeExpr::BoundEntityRow => "@entity".to_string(),
         TypeExpr::EventPayloadOf(PayloadOfTarget::ConfigKnob(knob)) => format!("@payload({knob})"),

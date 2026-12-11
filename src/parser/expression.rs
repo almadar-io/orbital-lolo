@@ -52,6 +52,16 @@ impl Parser {
             SExpression::String(s) => Some(s.to_string()),
             _ => None,
         };
+        if let Some(name) = head.as_deref() {
+            if self.is_lexically_bound(name)
+                && orbital_core_eval::lower::recognized_call_head(&SExpression::array(vec![op.clone()])).is_none()
+            {
+                return Err(ParseError::InvalidSExpr {
+                    message: format!("`{name}` is bound by an enclosing `let` or `fn` and is not an operator: a bound value is not callable, so `({name} …)` would read as a list; write the body inline or read the value as `@{name}`"),
+                    span,
+                });
+            }
+        }
         // `(match <scrutinee> (<pattern> <value>) … (_ <value>))` — Phase 3b
         // expression-level match sugar. Reserved head, like `let`/`fn` above:
         // recognized before generic arg parsing so its arm grammar (`(pattern

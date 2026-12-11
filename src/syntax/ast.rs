@@ -8,39 +8,7 @@ use orbital_core_base::json_value::{from_json_value};
 use orbital_core_base::schema::SExpression;
 use serde::{Deserialize, Serialize};
 
-/// Source span for error reporting.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub struct Span {
-    pub line: u32,
-    pub col: u32,
-    pub len: u16,
-    pub scope_end: Option<(u32, u32)>,
-}
-
-impl Span {
-    pub fn new(line: u32, col: u32, len: u16) -> Self {
-        Self {
-            line,
-            col,
-            len,
-            scope_end: None,
-        }
-    }
-
-    pub fn dummy() -> Self {
-        Self::default()
-    }
-}
-
-/// A source comment (`;;`, `#`, or `#= … =#`), captured by the lexer as trivia
-/// so the formatter can re-emit it. `line` is the 1-based source line; `text` is
-/// the verbatim comment text starting at its marker (leading indentation is
-/// dropped — the formatter re-indents).
-#[derive(Debug, Clone)]
-pub struct Comment {
-    pub line: u32,
-    pub text: String,
-}
+pub use orbital_core_base::lolo_lexer::{Comment, Span};
 
 /// Top-level program. One `.lolo` file is one `Program`.
 #[derive(Debug, Clone)]

@@ -3,85 +3,8 @@
 use crate::ast::Span;
 use thiserror::Error;
 
-/// Lexer error.
-#[derive(Debug, Clone, Error)]
-pub enum LexError {
-    #[error("unexpected character {ch:?} at {line}:{col}")]
-    UnexpectedChar { ch: char, line: u32, col: u32 },
-
-    #[error("unterminated string starting at {line}:{col}")]
-    UnterminatedString { line: u32, col: u32 },
-
-    #[error("invalid string escape sequence \\{ch} at {line}:{col}")]
-    InvalidEscape { ch: char, line: u32, col: u32 },
-
-    #[error("invalid unicode escape at {line}:{col}: {reason}")]
-    InvalidUnicodeEscape { reason: String, line: u32, col: u32 },
-
-    #[error("invalid number {value:?} at {line}:{col}")]
-    InvalidNumber { value: String, line: u32, col: u32 },
-
-    #[error("ELOLO_INTEGER_INEXACT: the integer {value} at {line}:{col} is beyond ±9007199254740991, so no host holds it exactly and a JavaScript host cannot read it; write it as a decimal ({value}.0) if an approximate number is meant")]
-    InexactInteger { value: String, line: u32, col: u32 },
-
-    #[error("unterminated block comment starting at {line}:{col}")]
-    UnterminatedBlockComment { line: u32, col: u32 },
-}
-
-impl LexError {
-    pub fn span(&self) -> Span {
-        match self {
-            LexError::UnexpectedChar { line, col, .. }
-            | LexError::UnterminatedString { line, col }
-            | LexError::InvalidEscape { line, col, .. }
-            | LexError::InvalidUnicodeEscape { line, col, .. }
-            | LexError::InvalidNumber { line, col, .. }
-            | LexError::InexactInteger { line, col, .. }
-            | LexError::UnterminatedBlockComment { line, col } => Span::new(*line, *col, 1),
-        }
-    }
-
-    /// Human-readable teaching hint for the most common lexer mistakes.
-    /// Returns `(suggestion, fix_guidance)`.
-    pub fn hint(&self) -> (Option<String>, Option<String>) {
-        match self {
-            LexError::UnexpectedChar { ch: ';', .. } => (
-                Some("a single `;` is not valid — `.lolo` comments are `;;` (double semicolon)".to_string()),
-                Some("write `;; comment`, or remove the stray `;`".to_string()),
-            ),
-            LexError::UnexpectedChar { ch: '\'', .. } => (
-                Some("strings are double-quoted in `.lolo` — `'` is not a valid quote".to_string()),
-                Some("replace '…' with \"…\"".to_string()),
-            ),
-            // ```lolo fences written INTO the file (run 36: gpt-oss wrapped
-            // the whole draft in a markdown code block).
-            LexError::UnexpectedChar { ch: '`', .. } => (
-                Some("`` ` `` has no meaning in `.lolo` — this usually means a markdown code fence (```) was written into the file; the file must contain raw source only".to_string()),
-                Some("delete the ``` fence lines (and any prose around them) so the file starts directly with `orbital`/`app`".to_string()),
-            ),
-            // Inline prose annotation after a declaration (run 39: granite wrote
-            // `date : date! – day of the review activity` — the dash starts free
-            // text the lexer cannot read).
-            LexError::UnexpectedChar { ch: '–' | '—', .. } => (
-                Some("a dash starting free text — inline commentary is not part of the syntax; prose after a declaration must be a `;;` comment".to_string()),
-                Some("replace the dash with `;;` (comments run to end of line) or delete the trailing prose".to_string()),
-            ),
-            LexError::UnexpectedChar { ch: '\u{2018}' | '\u{2019}' | '\u{201C}' | '\u{201D}', .. } => (
-                Some("a curly “smart” quote — `.lolo` strings use straight double quotes only".to_string()),
-                Some("replace the curly quote with a straight `\"` (and apostrophes in prose belong inside a double-quoted string or a `;;` comment)".to_string()),
-            ),
-            LexError::InvalidEscape { ch, .. } => (
-                Some(format!("`\\{ch}` is not a valid string escape — `.lolo` supports only `\\\"`, `\\\\`, `\\/`, `\\n`, `\\t`, `\\r`, `\\.` and `\\u{{H}}`")),
-                Some("write the character directly in the string (files are UTF-8), or `\\u{H}` with its hex code point".to_string()),
-            ),
-            LexError::InvalidUnicodeEscape { .. } => (
-                Some("a unicode escape is `\\u{H}` to `\\u{HHHHHH}` — 1 to 6 hex digits naming a Unicode scalar value (not U+D800..U+DFFF, at most U+10FFFF)".to_string()),
-                Some("write e.g. `\\u{1F}`, `\\u{0}` or `\\u{1F600}`".to_string()),
-            ),
-            _ => (None, None),
-        }
-    }
-}
+pub use orbital_core_base::lolo_lexer::LexError;
+use orbital_core_base::lolo_lexer::lex_hint;
 
 /// Parser error.
 #[derive(Debug, Clone, Error)]
@@ -240,7 +163,7 @@ impl ParseError {
     /// for lexer errors so the teaching logic lives next to the error types.
     pub fn hint(&self) -> (Option<String>, Option<String>) {
         match self {
-            ParseError::Lex(e) => e.hint(),
+            ParseError::Lex(e) => lex_hint(e),
             ParseError::InvalidSExpr { message, .. } if message.contains("Comma") => (
                 Some(".lolo arrays and objects are whitespace-separated, not comma-separated".to_string()),
                 Some("remove the `,` and keep a space or newline between items".to_string()),

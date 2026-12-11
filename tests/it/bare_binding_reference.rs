@@ -302,3 +302,28 @@ fn a_bracket_let_is_refused_naming_the_paren_form() {
 fn a_paren_let_still_parses_beside_the_bracket_refusal() {
     parse_ok("(let ((hit (array/len @entity.items))) (set @entity.total @hit))");
 }
+
+#[test]
+fn a_let_bound_lambda_called_as_an_operator_is_refused() {
+    let err = parse_err("(let ((twice (fn n (* @n 2)))) (set @entity.total (twice @entity.total)))");
+    assert!(
+        err.contains("InvalidSExpr") && err.contains("`twice`") && err.contains("not an operator"),
+        "expected the call of a bound name to be refused, got: {err}"
+    );
+}
+
+#[test]
+fn a_lambda_parameter_called_as_an_operator_is_refused() {
+    let err = parse_err("(set @entity.total (array/len (array/map @entity.items (fn f (f @f)))))");
+    assert!(err.contains("`f`") && err.contains("not an operator"), "{err}");
+}
+
+#[test]
+fn a_let_bound_name_that_is_also_an_operator_head_still_calls_the_operator() {
+    parse_ok("(let ((list 1)) (set @entity.items (list @list)))");
+}
+
+#[test]
+fn a_let_bound_value_read_with_its_sigil_beside_the_refusal_parses() {
+    parse_ok("(let ((hit (array/len @entity.items))) (set @entity.total (+ @hit 1)))");
+}

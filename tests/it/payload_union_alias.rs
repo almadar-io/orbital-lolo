@@ -103,3 +103,15 @@ orbital Probe {
     assert_eq!(aliased, payload(&inline));
     assert!(aliased.as_array().unwrap().iter().all(|f| f.get("entity").is_none()));
 }
+
+#[test]
+fn g_orb_701_bool_lowers_to_boolean_in_entity_fields_and_payload_schemas() {
+    let spelled = |ty: &str| -> Value {
+        serde_json::to_value(parse_and_lower_str(&program(ty).replace("requestId : Correlation = 0", "done : bool = false")).unwrap()).unwrap()
+    };
+    let schema = spelled("bool");
+    let text = serde_json::to_string(&schema).unwrap();
+    assert!(!text.contains("\"bool\""), "no `bool` spelling survives lowering: {text}");
+    let written = spelled("boolean");
+    assert_eq!(schema["orbitals"][0]["traits"][0]["emits"], written["orbitals"][0]["traits"][0]["emits"]);
+}

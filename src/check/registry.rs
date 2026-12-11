@@ -341,6 +341,29 @@ pub fn lower_live_file(path: &Path, packages: &[BehaviorPackage]) -> Result<orbi
     }
 }
 
+/// The trait names a live `.lolo` file declares (none while it does not parse), parsed once per file state: a path under
+/// an immutable root is never read again, any other is read again when its stamp changed (G-ORB-666).
+fn declared_traits(path: &Path) -> Result<Arc<Vec<String>>, ContractError> {
+    type Declared = HashMap<PathBuf, (Option<String>, Arc<Vec<String>>)>;
+    static CACHE: OnceLock<Mutex<Declared>> = OnceLock::new();
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    let stamp = if orbital_core_base::read_set::is_immutable(path) { None } else { orbital_core_base::read_set::stamp(path) };
+    let hit = cache.lock().expect("declared traits cache poisoned").get(path).filter(|(seen, _)| *seen == stamp).map(|(_, names)| Arc::clone(names));
+    if let Some(names) = hit {
+        orbital_core_base::read_set::note(path);
+        return Ok(names);
+    }
+    let source = orbital_core_base::read_set::read_to_string(path)
+        .map_err(|e| ContractError::Unreadable { root: path.display().to_string(), reason: e.to_string() })?;
+    let names: Arc<Vec<String>> = Arc::new(
+        crate::parser::parse_str(&source)
+            .map(|program| program.orbitals.iter().flat_map(|o| o.traits.iter().map(|t| t.name.clone())).collect())
+            .unwrap_or_default(),
+    );
+    cache.lock().expect("declared traits cache poisoned").insert(path.to_path_buf(), (stamp, Arc::clone(&names)));
+    Ok(names)
+}
+
 impl Slice {
     fn load(pkg: &BehaviorPackage) -> Result<Slice, LoadError> {
         let root = match (&pkg.registry, &pkg.lolo_source) {
@@ -374,10 +397,7 @@ impl Slice {
             Slice::Declared(map) => Ok(map.get(key).is_some_and(|b| b.has_trait(member))),
             Slice::Live(live) => {
                 let Some(file) = live.file(key)? else { return Ok(false) };
-                let source = std::fs::read_to_string(&file)
-                    .map_err(|e| ContractError::Unreadable { root: file.display().to_string(), reason: e.to_string() })?;
-                Ok(crate::parser::parse_str(&source)
-                    .is_ok_and(|program| program.orbitals.iter().any(|o| o.traits.iter().any(|t| t.name == member))))
+                Ok(declared_traits(&file)?.iter().any(|t| t == member))
             }
         }
     }
@@ -840,13 +860,14 @@ mod tests {
 
     #[test]
     fn a_file_under_an_immutable_root_is_lowered_once_into_the_snapshot_and_never_read_again() {
-        let frozen = std::env::temp_dir().join(format!("orb-live-immutable-{}", std::process::id()));
+        let root = std::env::temp_dir().join(format!("orb-live-immutable-{}", std::process::id()));
+        let frozen = root.join("snapshot");
         let live = std::env::temp_dir().join(format!("orb-live-mutable-{}", std::process::id()));
         for dir in [&frozen, &live] {
             let _ = std::fs::remove_dir_all(dir);
             std::fs::create_dir_all(dir).expect("dir");
         }
-        let _ = orbital_core_base::read_set::declare_immutable_roots(vec![frozen.clone()]);
+        let _ = orbital_core_base::read_set::declare_immutable_roots(vec![root.clone()]);
         let std = minimal_std(&frozen);
         let (inside, outside) = (tiny(&frozen, "snap"), tiny(&live, "ctrl"));
         let first = serde_json::to_value(lower_live_file(&inside, &std).expect("lowers")).expect("json");
@@ -857,6 +878,29 @@ mod tests {
         let control_again = serde_json::to_value(lower_live_file(&outside, &std).expect("lowers")).expect("json");
         assert_eq!(first, again, "a file under an immutable root is served from the snapshot, not read again");
         assert_ne!(control, control_again, "control: a file outside it is read again and its change is seen");
+        for dir in [&frozen, &live] {
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+
+    #[test]
+    fn a_trait_list_is_read_once_per_file_state_and_never_again_under_an_immutable_root() {
+        let root = std::env::temp_dir().join(format!("orb-live-immutable-{}", std::process::id()));
+        let frozen = root.join("traits");
+        let live = std::env::temp_dir().join(format!("orb-live-traits-{}", std::process::id()));
+        for dir in [&frozen, &live] {
+            let _ = std::fs::remove_dir_all(dir);
+            std::fs::create_dir_all(dir).expect("dir");
+        }
+        let _ = orbital_core_base::read_set::declare_immutable_roots(vec![root.clone()]);
+        let (inside, outside) = (tiny(&frozen, "tsnap"), tiny(&live, "tctrl"));
+        assert_eq!(*declared_traits(&inside).unwrap(), vec!["T".to_string()]);
+        assert_eq!(*declared_traits(&outside).unwrap(), vec!["T".to_string()]);
+        for path in [&inside, &outside] {
+            std::fs::write(path, std::fs::read_to_string(path).unwrap().replace("trait T ->", "trait Renamed ->")).expect("write");
+        }
+        assert_eq!(*declared_traits(&inside).unwrap(), vec!["T".to_string()], "a file under an immutable root is not read again");
+        assert_eq!(*declared_traits(&outside).unwrap(), vec!["Renamed".to_string()], "control: a file outside it is read again");
         for dir in [&frozen, &live] {
             let _ = std::fs::remove_dir_all(dir);
         }
