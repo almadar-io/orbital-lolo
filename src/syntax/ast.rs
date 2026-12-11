@@ -50,6 +50,8 @@ pub struct AppHeader {
     pub locales: Vec<String>,
     /// `formatLocale: "sl-SI"` — the region whose date, time and number rules the app follows.
     pub format_locale: Option<String>,
+    /// `currency: "EUR"` — the ISO 4217 currency of the app's money values.
+    pub currency: Option<String>,
     /// `signUp: true` — the web sign-in page offers creating an account (default false).
     pub sign_up: bool,
     /// `store: Driver` — the default store-driver orbital for persistent entities that name none.
