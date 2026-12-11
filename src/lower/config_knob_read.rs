@@ -4,7 +4,7 @@
 //! declared knob nothing reads is dead surface: a call site sets it and nothing
 //! changes. Judged on the lowered orbital, before inline substitutes `@config.X`.
 
-use orbital_core_base::schema::{Orbital, TraitReference};
+use orbital_core_base::schema::{Orbital, StepOwner, TraitReference};
 use std::sync::Arc;
 
 use crate::error::LowerError;
@@ -38,6 +38,10 @@ pub(crate) fn check_orbital_config_knobs_read(orbital: &Orbital) -> Result<(), L
             continue;
         };
         for knob in config.keys() {
+            // The kernel reads the step owner itself (EXEC-OWNER-1).
+            if knob == StepOwner::KNOB {
+                continue;
+            }
             // The orbital with this one declaration removed: whatever reads the knob.
             let mut rest = orbital.clone();
             if let TraitReference::Inline(own) = &mut rest.traits[index] {

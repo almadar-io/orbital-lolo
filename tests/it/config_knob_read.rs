@@ -46,6 +46,12 @@ fn an_unread_knob_is_an_error_naming_it() {
 }
 
 #[test]
+fn edge_the_step_owner_knob_is_read_by_the_kernel_not_the_orbital() {
+    let src = program("      stepOwner : \"viewer\" | \"program\" | \"row\" = program", "(render-ui main { type: typography, content: \"x\" })", "");
+    lower(&src).expect("stepOwner is read by the kernel (EXEC-OWNER-1)");
+}
+
+#[test]
 fn control_a_knob_read_in_a_render_is_fine() {
     let src = program("      title : string = \"Probe\"", "(render-ui main { type: typography, content: @config.title })", "");
     lower(&src).expect("title is read");
