@@ -62,6 +62,9 @@ pub struct TraitContract {
     /// caller's literal is qualified at the same positions.
     #[serde(default)]
     pub message_keys: HashMap<String, orbital_core_base::schema::ConfigField>,
+    /// Knobs declared `!` with no default: every call site must supply them.
+    #[serde(default, rename = "requiredConfig")]
+    pub required_config: Vec<String>,
 }
 
 /// A single orbital's parse-time-checkable contract (orbital-import Stage B):
@@ -240,6 +243,11 @@ fn live_cache() -> &'static Mutex<LiveCache> {
 }
 
 #[cfg(test)]
+thread_local! {
+    static LOWERINGS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
 fn kept_programs() -> usize {
     live_cache().lock().expect("live lowering cache poisoned").entries.values().filter(|e| e.schema.is_some()).count()
 }
@@ -290,6 +298,8 @@ fn live_lowering(path: &Path, packages: &[BehaviorPackage], want_program: bool) 
     if !LOWERING.with(|l| l.borrow_mut().insert(path.to_path_buf())) {
         return Ok(LiveLowering::Cycle);
     }
+    #[cfg(test)]
+    LOWERINGS.with(|n| n.set(n.get() + 1));
     orbital_core_base::read_set::begin();
     let lowered = crate::traced_parse(&source, &label).and_then(|ast| {
         tracing::debug_span!(target: orbital_core_base::logging::ns::LOLO, "lower", file = %label)
@@ -611,6 +621,19 @@ fn wired_config_types(
     types
 }
 
+fn required_knobs(
+    config: Option<&orbital_core_base::collections::IndexMap<String, orbital_core_base::schema::ConfigField>>,
+) -> Vec<String> {
+    let mut keys: Vec<String> = config
+        .into_iter()
+        .flatten()
+        .filter(|(_, f)| f.required == Some(true) && f.default.is_none())
+        .map(|(k, _)| k.clone())
+        .collect();
+    keys.sort();
+    keys
+}
+
 impl Behavior {
     /// The contract a lowered program publishes — `@almadar/core`'s
     /// `buildLoloBehaviorContracts` rule for a behavior read from its own
@@ -634,6 +657,7 @@ impl Behavior {
                                 .map(|c| c.requires.clone())
                                 .unwrap_or_default(),
                             config: config_types(def.config.as_ref()),
+                            required_config: required_knobs(def.config.as_ref()),
                             message_keys: def
                                 .config
                                 .iter()
@@ -661,6 +685,7 @@ impl Behavior {
                             name,
                             TraitContract {
                                 requires: Vec::new(),
+                                required_config: Vec::new(),
                                 message_keys: config
                                     .iter()
                                     .flatten()
@@ -881,6 +906,27 @@ mod tests {
         for dir in [&frozen, &live] {
             let _ = std::fs::remove_dir_all(dir);
         }
+    }
+
+    #[test]
+    fn a_second_open_of_an_unchanged_file_lowers_nothing_and_an_edit_lowers_again() {
+        let dir = std::env::temp_dir().join(format!("orb-live-open-twice-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("dir");
+        let std = minimal_std(&dir);
+        let path = tiny(&dir, "twice");
+        let lowerings = || LOWERINGS.with(std::cell::Cell::get);
+        let before = lowerings();
+        let first = serde_json::to_value(lower_live_file(&path, &std).expect("lowers")).expect("json");
+        assert_eq!(lowerings(), before + 1, "the first open lowers the file");
+        let second = serde_json::to_value(lower_live_file(&path, &std).expect("lowers")).expect("json");
+        assert!(live_contract(&path, &std).is_some());
+        assert_eq!(lowerings(), before + 1, "a second open of the same content lowers nothing, program or contract");
+        assert_eq!(first, second);
+        std::fs::write(&path, std::fs::read_to_string(&path).unwrap().replace("Otwice", "Oedited")).expect("write");
+        lower_live_file(&path, &std).expect("lowers");
+        assert_eq!(lowerings(), before + 2, "control: an edit lowers again");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -907,6 +907,12 @@ pub enum LowerError {
         got: String,
     },
 
+    /// A trait reference leaves out a config knob the atom declares `!` with no default; the atom reads it as required.
+    #[error(
+        "ORB_T_CONFIG_MISSING_REQUIRED_KEY: trait reference {reference:?} does not supply config knob {key:?}, which the atom declares required (`!`) with no default"
+    )]
+    ConfigMissingRequired { reference: String, key: String },
+
     /// A trait reference's `config { key: @config.source }` wires a knob the composing orbital (or the app) never declares.
     #[error(
         "config wiring {key:?} on trait {trait_name:?} reads `@config.{knob}`, but orbital {orbital:?} declares no config knob {knob:?}"

@@ -39,6 +39,7 @@ fn std_modal_contract_is_derived_from_its_lolo() {
         ("relationsData", "Map<string,[ModalRelationOption]>"),
         ("reopenOnOpen", "boolean"),
         ("savedMessage", "string"),
+        ("sections", "[ModalSection]"),
         ("submitLabel", "string"),
         ("title", "string"),
     ];

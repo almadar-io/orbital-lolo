@@ -569,6 +569,7 @@ mod tests {
                     TraitContract {
                         requires: vec![],
                         message_keys: HashMap::new(),
+                        required_config: vec![],
                         config: HashMap::from([
                             ("navItems".to_string(), "[NavItem]".to_string()),
                             ("appName".to_string(), "string".to_string()),

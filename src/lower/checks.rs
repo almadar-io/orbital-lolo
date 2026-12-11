@@ -2368,6 +2368,14 @@ pub(crate) fn check_behavior_contracts(
                     // blocks format/emit and breaks formatter fixtures that pass
                     // nested config to exercise the formatter; it belongs in the
                     // validate phase, not lower. Deferred (P1).
+                    for key in &tc.required_config {
+                        if !config.as_ref().is_some_and(|c| c.contains_key(key)) {
+                            return Err(LowerError::ConfigMissingRequired {
+                                reference: ref_str.clone(),
+                                key: key.clone(),
+                            });
+                        }
+                    }
                     if let Some(cfg) = config {
                         for (k, cf) in cfg {
                             // For plain wiring entries the value lives in

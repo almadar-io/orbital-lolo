@@ -76,3 +76,34 @@ orbital DevGateConfigOrbital {
   }
 }
 "#;
+
+/// G-STD-498: a `!` knob with no default (`label : MessageKey!` on std-rasm-textfield) must be supplied at the call site.
+const RASM_TEXTFIELD_NO_LABEL_LOLO: &str = r#"
+orbital RequiredKnobOrbital {
+  uses TextField from "std/behaviors/std-rasm-textfield"
+
+  entity Form [runtime] {
+    id : string!
+  }
+
+  trait Name = TextField.traits.RasmTextField -> Form {
+    config {
+      id: "name"
+    }
+  }
+}
+"#;
+
+#[test]
+fn a_required_message_key_knob_left_out_of_a_call_site_is_refused() {
+    let err = parse_and_lower_str_with(RASM_TEXTFIELD_NO_LABEL_LOLO, &std_options())
+        .expect_err("a call site that omits the required `label` knob must be refused");
+    let msg = err.to_string();
+    assert!(msg.contains("label") && msg.contains("required"), "error names the missing knob: {msg}");
+}
+
+#[test]
+fn a_required_message_key_knob_supplied_at_a_call_site_lowers() {
+    let source = RASM_TEXTFIELD_NO_LABEL_LOLO.replace("id: \"name\"", "id: \"name\"\n      label: \"name\"");
+    parse_and_lower_str_with(&source, &std_options()).expect("a call site that supplies the required knob lowers");
+}

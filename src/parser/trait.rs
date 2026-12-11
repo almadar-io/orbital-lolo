@@ -1312,10 +1312,21 @@ impl Parser {
                     self.advance();
                 }
                 let (description, synonyms, tier) = self.parse_event_annotations()?;
+                self.skip_newlines();
+                let guard = if self.check_ident("when") {
+                    self.advance();
+                    let guard = self.parse_boolean_slot("guard")?;
+                    if matches!(self.peek(), TokenKind::Newline) {
+                        self.advance();
+                    }
+                    Some(guard)
+                } else {
+                    None
+                };
                 Ok(Listen {
                     event: self.canon_event_name(first),
                     triggers: None,
-                    guard: None,
+                    guard,
                     key: None,
                     payload_mapping: Vec::new(),
                     payload,

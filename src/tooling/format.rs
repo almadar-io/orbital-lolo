@@ -2691,7 +2691,7 @@ impl Formatter {
             self.output.push_str(" per ");
             self.fmt_sexpr(key);
         }
-        if let Some(guard) = &listen.guard {
+        if let (Some(guard), Some(_)) = (&listen.guard, &listen.triggers) {
             self.output.push_str(" when ");
             self.fmt_sexpr(guard);
         }
@@ -2743,6 +2743,13 @@ impl Formatter {
         }
         if let Some(tier) = &listen.tier {
             self.fmt_event_annotation("@tier", tier);
+        }
+        // A local listen's gate is its own line after the payload and annotations (G-CROSS-774).
+        if let (Some(guard), None) = (&listen.guard, &listen.triggers) {
+            self.write_newline();
+            self.write_indent();
+            self.output.push_str("when ");
+            self.fmt_sexpr(guard);
         }
     }
 
