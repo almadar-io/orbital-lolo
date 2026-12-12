@@ -57,7 +57,7 @@ pub mod reference;
 
 pub use ast::{Ast, Comment, EntityField, EventField, Span, TypeExpr};
 pub use error::{LexError, LoloError, LowerError, ParseError, TypeError};
-pub use format::{format_path, format_program};
+pub use format::{format_path, format_program, format_value};
 pub use lexer::{tokenize, tokenize_with_comments, Token, TokenKind};
 pub use lower::{
     lower_to_orb, lower_to_orb_with, lower_to_orb_with_map, lower_to_orb_with_map_with,
