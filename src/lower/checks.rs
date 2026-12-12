@@ -17,27 +17,18 @@ pub(crate) fn check_shared_entity_has_persistence_mode(entity: &Entity) -> Resul
 
 /// The first `entity` of an orbital is its primary. When traits bind an entity declared later and none
 /// binds the primary, the declaration order is silently choosing the wrong primary (G-ORB-650).
-/// A composed trait with no written `->` binds its atom's entity, unknown here, so it may bind the primary.
+/// A composed trait with no written `->` binds its atom's entity, unknown here, so it may bind the primary: the compiler
+/// judges the resolved program with the same rule (`ORB_T_PRIMARY_ENTITY_NOT_BOUND`).
 pub(crate) fn check_primary_entity_is_bound(orb: &Orbital, primary: &Entity) -> Result<(), LowerError> {
     if orb.traits.iter().any(|t| t.reference.is_some() && t.linked_entity.is_none()) {
         return Ok(());
     }
-    let binds = |name: &str| {
-        orb.traits
-            .iter()
-            .any(|t| t.linked_entity.as_deref() == Some(name))
-    };
-    if binds(&primary.name) {
-        return Ok(());
-    }
-    match orb
-        .extra_entities
-        .iter()
-        .find(|e| binds(&e.name))
-    {
+    let bindings: Vec<Option<&str>> = orb.traits.iter().map(|t| t.linked_entity.as_deref()).collect();
+    let later: Vec<&str> = orb.extra_entities.iter().map(|e| e.name.as_str()).collect();
+    match orbital_core_base::schema::primary_entity::unbound_primary(&primary.name, &later, &bindings) {
         Some(bound) => Err(LowerError::PrimaryEntityNotBound {
             primary: primary.name.clone(),
-            bound: bound.name.clone(),
+            bound: bound.to_string(),
         })
         .located(primary.span),
         None => Ok(()),
