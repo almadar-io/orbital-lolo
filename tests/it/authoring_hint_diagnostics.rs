@@ -284,3 +284,31 @@ fn control_another_unknown_word_in_an_orbital_gets_no_pages_hint() {
         "unexpected pages hint for {err:?}"
     );
 }
+
+#[test]
+fn entity_before_binding_gets_bound_trait_order_hint() {
+    // Observed live (Orb Coder eval, 2026-12-12): `trait X -> E = Alias.traits.Y`
+    // puts the entity before the binding; the catch-all state-arm hint sent the
+    // agent editing transitions until it stalled.
+    let src = "uses Grid from \"std/behaviors/ui-feature-grid\"\norbital O {\n  entity E [runtime] {\n    id : string!\n  }\n  trait Hub -> E = Grid.traits.FeatureGridRender {\n    config {\n      columns: 2\n    }\n  }\n  page \"/\" -> Hub\n}";
+    let err = parse_err(src);
+    let (suggestion, fix) = err.hint();
+    assert!(
+        suggestion
+            .as_deref()
+            .is_some_and(|s| s.contains("trait X = Alias.traits.Y -> Entity")),
+        "expected bound-trait order hint, got {suggestion:?} for {err:?}"
+    );
+    assert!(fix.as_deref().is_some_and(|f| f.contains("= Alias.traits.")));
+}
+
+#[test]
+fn control_a_stray_closer_in_a_trait_keeps_its_closer_hint() {
+    let src = "orbital O {\n  entity E [runtime] {\n    x : number = 0\n  }\n  trait T -> E {\n    initial: idle\n    state idle {\n      RUN -> idle\n        (set @entity.x 1)\n    }\n    ]\n  }\n}";
+    let err = parse_err(src);
+    let (suggestion, _fix) = err.hint();
+    assert!(
+        suggestion.as_deref().is_some_and(|s| !s.contains("Alias.traits")),
+        "a stray closer must not get the bound-trait hint, got {suggestion:?} for {err:?}"
+    );
+}

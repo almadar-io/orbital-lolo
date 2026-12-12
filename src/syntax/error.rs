@@ -420,6 +420,13 @@ impl ParseError {
                 Some("this effect `(…)` is sitting at TRAIT level — a `}` above this line closed its `state { … }` block too early".to_string()),
                 Some("delete the surplus `}` between the last transition arm and this effect (or move the effect back under its `EVENT -> target` arm inside the state block)".to_string()),
             ),
+            ParseError::UnexpectedToken { expected, got, .. }
+                if expected.contains("state, initial, emits, listens, ticks, or config")
+                    && got == "Equals" =>
+            (
+                Some("a bound trait names its binding before its entity: `trait X = Alias.traits.Y -> Entity { … }`, not `trait X -> Entity = …`".to_string()),
+                Some("move `= Alias.traits.Y` to right after the trait name, then `-> Entity`".to_string()),
+            ),
             ParseError::UnexpectedToken { expected, .. }
                 if expected.contains("state, initial, emits, listens, ticks, or config") =>
             (
