@@ -60,6 +60,13 @@ pub enum Node<'a> {
     Page(&'a Page),
 }
 
+/// Format one value (a knob default, a config entry's right-hand side) as canonical `.lolo` source.
+pub fn format_value(value: &SExpression) -> String {
+    let mut f = Formatter::new(Vec::new());
+    f.fmt_object_value("", value);
+    f.finish().trim().to_string()
+}
+
 /// Format one AST node as canonical `.lolo` source, without comments.
 pub fn format_node(node: Node<'_>) -> String {
     let mut f = Formatter::new(Vec::new());

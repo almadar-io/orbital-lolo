@@ -1619,3 +1619,26 @@ fn a_mount_listen_prints_back_as_written_and_unlowers_to_the_same_spelling() {
     assert!(unlowered.contains("$MOUNT -> SEED_PAGE"), "{unlowered}");
     assert!(parse_and_lower_str(&unlowered).is_ok(), "control: the unlowered text lowers again: {unlowered}");
 }
+
+fn knob_value(value: Value) -> orbital_core_base::schema::SExpression {
+    serde_json::from_value(value).expect("a knob default is an expression")
+}
+
+#[test]
+fn a_knob_default_prints_as_the_lolo_a_call_site_writes() {
+    assert_eq!(orbital_lolo::format_value(&knob_value(serde_json::json!(3500))), "3500");
+    assert_eq!(orbital_lolo::format_value(&knob_value(serde_json::json!(0.25))), "0.25");
+    assert_eq!(orbital_lolo::format_value(&knob_value(serde_json::json!("Temperature (K)"))), "\"Temperature (K)\"");
+    assert_eq!(orbital_lolo::format_value(&knob_value(serde_json::json!(true))), "true");
+}
+
+#[test]
+fn edge_a_list_and_a_record_default_print_whole_and_lower_again() {
+    let list = orbital_lolo::format_value(&knob_value(serde_json::json!(["en", "ar"])));
+    let record = orbital_lolo::format_value(&knob_value(serde_json::json!({ "label": "Home", "href": "/" })));
+    for (name, printed) in [("list", &list), ("record", &record)] {
+        let source = format!("orbital O {{\n  config {{\n    k : string = \"\"\n  }}\n  entity E [runtime] {{\n    id : string!\n  }}\n  trait T -> E {{\n    initial: idle\n    state idle {{\n      INIT -> idle\n        (set @entity.id (str/concat \"\" (json/stringify {printed})))\n    }}\n  }}\n  page \"/t\" -> T\n}}\n");
+        assert!(parse_and_lower_str(&source).is_ok(), "control: the printed {name} parses back: {printed}");
+    }
+    assert!(record.contains("label") && record.contains("\"Home\""), "{record}");
+}
