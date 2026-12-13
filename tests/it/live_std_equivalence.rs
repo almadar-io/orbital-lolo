@@ -116,7 +116,7 @@ fn lower_and_resolve_on_stack(path: std::path::PathBuf, stack: usize) -> Result<
 
 #[test]
 fn the_deepest_std_organism_lowers_and_resolves_on_a_two_mebibyte_stack() {
-    let orbitals = lower_and_resolve_on_stack(std_organism_path("std-tactics-board-2d.lolo"), 2 * 1024 * 1024)
+    let orbitals = lower_and_resolve_on_stack(std_organism_path("stage-tactics-flat.lolo"), 2 * 1024 * 1024)
         .expect("lowered and resolved");
     assert!(orbitals > 0);
 }
