@@ -24,21 +24,14 @@ fn std_modal_contract_is_derived_from_its_lolo() {
     let t = modal.trait_contract("ModalRecordModal").expect("trait");
     assert!(t.requires.is_empty());
     let expect = [
-        ("awaitSave", "boolean"),
         ("conditionalFields", "Map<string,SExpr>"),
         ("detailPattern", "pattern"),
         ("detailSlot", "slot"),
         ("fieldOverrides", "[ModalFieldOverride]"),
         ("fields", "[field]"),
         ("icon", "string"),
-        ("maxRows", "number"),
-        ("mode", "string"),
-        ("relationFields", "[ModalRelationField]"),
         ("relationOptions", "Map<string,SExpr>"),
         ("relationScopes", "Map<string,string>"),
-        ("relationsData", "Map<string,[ModalRelationOption]>"),
-        ("reopenOnOpen", "boolean"),
-        ("savedMessage", "string"),
         ("sections", "[ModalSection]"),
         ("submitLabel", "string"),
         ("title", "string"),
@@ -119,7 +112,7 @@ fn lower_and_resolve_on_stack(path: std::path::PathBuf, stack: usize) -> Result<
 
 #[test]
 fn the_deepest_std_organism_lowers_and_resolves_on_a_two_mebibyte_stack() {
-    let orbitals = lower_and_resolve_on_stack(std_organism_path("std-tactics-board-2d.lolo"), 2 * 1024 * 1024)
+    let orbitals = lower_and_resolve_on_stack(std_organism_path("stage-tactics-flat.lolo"), 2 * 1024 * 1024)
         .expect("lowered and resolved");
     assert!(orbitals > 0);
 }

@@ -200,6 +200,8 @@ enum LiveLowering {
     Lowered(Option<Arc<orbital_core_base::schema::OrbitalSchema>>, Arc<Behavior>),
     /// An import cycle reached this file while it was being lowered: neither is known yet.
     Cycle,
+    /// This content did not lower before and nothing it read has changed: the same error, not lowered again.
+    Failed(crate::LoloError),
 }
 
 /// How many lowered programs the live lowering keeps; a file's contract is kept whatever this is.
@@ -208,6 +210,12 @@ const LOWERED_PROGRAMS_KEPT: usize = 64;
 type LiveKey = (PathBuf, Vec<(String, String, PathBuf, Option<PathBuf>)>);
 
 /// One file's lowering: its content hash, its program while it is among the most recently used, its contract and the reads it took.
+struct LiveFailure {
+    hash: [u8; 32],
+    error: crate::LoloError,
+    reads: orbital_core_base::read_set::ReadSet,
+}
+
 struct LiveEntry {
     hash: [u8; 32],
     stamp: Option<String>,
@@ -221,6 +229,7 @@ struct LiveEntry {
 #[derive(Default)]
 struct LiveCache {
     entries: HashMap<LiveKey, LiveEntry>,
+    failures: HashMap<LiveKey, LiveFailure>,
     recent: std::collections::VecDeque<LiveKey>,
 }
 
@@ -246,6 +255,17 @@ fn live_cache() -> &'static Mutex<LiveCache> {
 #[cfg(test)]
 thread_local! {
     static LOWERINGS: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+#[cfg(test)]
+fn attempts() -> &'static Mutex<HashMap<PathBuf, usize>> {
+    static ATTEMPTS: OnceLock<Mutex<HashMap<PathBuf, usize>>> = OnceLock::new();
+    ATTEMPTS.get_or_init(Default::default)
+}
+
+#[cfg(test)]
+fn lowering_attempts(path: &Path) -> usize {
+    attempts().lock().expect("attempts poisoned").get(path).copied().unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -310,12 +330,21 @@ fn live_lowering(path: &Path, packages: &[BehaviorPackage], want_program: bool) 
                 return Ok(LiveLowering::Lowered(schema, behavior));
             }
         }
+        let failed = cache.failures.get(&key).filter(|f| f.hash == hash && f.reads.is_current()).map(|f| (f.error.clone(), f.reads.clone()));
+        if let Some((error, reads)) = failed {
+            reads.replay();
+            return Ok(LiveLowering::Failed(error));
+        }
     }
     if !LOWERING.with(|l| l.borrow_mut().insert(path.to_path_buf())) {
         return Ok(LiveLowering::Cycle);
     }
     #[cfg(test)]
     LOWERINGS.with(|n| n.set(n.get() + 1));
+    #[cfg(test)]
+    {
+        *attempts().lock().expect("attempts poisoned").entry(path.to_path_buf()).or_insert(0) += 1;
+    }
     orbital_core_base::read_set::begin();
     let lowered = crate::traced_parse(&source, &label).and_then(|ast| {
         tracing::debug_span!(target: orbital_core_base::logging::ns::LOLO, "lower", file = %label)
@@ -330,9 +359,18 @@ fn live_lowering(path: &Path, packages: &[BehaviorPackage], want_program: bool) 
     });
     let reads = orbital_core_base::read_set::end();
     LOWERING.with(|l| l.borrow_mut().remove(path));
-    let schema = Arc::new(lowered?);
+    let lowered = match lowered {
+        Ok(lowered) => lowered,
+        Err(error) => {
+            let mut cache = live_cache().lock().expect("live lowering cache poisoned");
+            cache.failures.insert(key, LiveFailure { hash, error: error.clone(), reads });
+            return Err(error);
+        }
+    };
+    let schema = Arc::new(lowered);
     let behavior = Arc::new(Behavior::from_program(&schema));
     let mut cache = live_cache().lock().expect("live lowering cache poisoned");
+    cache.failures.remove(&key);
     cache.entries.insert(key.clone(), LiveEntry { hash, stamp, schema: Some(Arc::clone(&schema)), behavior: Arc::clone(&behavior), reads });
     cache.touch(&key);
     Ok(LiveLowering::Lowered(Some(schema), behavior))
@@ -343,7 +381,7 @@ fn live_lowering(path: &Path, packages: &[BehaviorPackage], want_program: bool) 
 fn live_contract(path: &Path, packages: &[BehaviorPackage]) -> Option<Arc<Behavior>> {
     match live_lowering(path, packages, false) {
         Ok(LiveLowering::Lowered(_, behavior)) => Some(behavior),
-        Ok(LiveLowering::Cycle) => None,
+        Ok(LiveLowering::Cycle) | Ok(LiveLowering::Failed(_)) => None,
         Err(e) => {
             tracing::warn!(target: orbital_core_base::logging::ns::LOLO, path = %path.display(), error = %e, "live behavior did not lower; its contract is unknown");
             None
@@ -356,6 +394,7 @@ fn live_contract(path: &Path, packages: &[BehaviorPackage]) -> Option<Arc<Behavi
 pub fn lower_live_file(path: &Path, packages: &[BehaviorPackage]) -> Result<orbital_core_base::schema::OrbitalSchema, crate::LoloError> {
     match live_lowering(path, packages, true)? {
         LiveLowering::Lowered(Some(schema), _) => Ok((*schema).clone()),
+        LiveLowering::Failed(error) => Err(error),
         LiveLowering::Lowered(None, _) | LiveLowering::Cycle => {
             let label = path.display().to_string();
             let source = orbital_core_base::read_set::read_to_string(path)
@@ -1002,6 +1041,40 @@ mod tests {
         assert!(live_contract(&first, &std).is_some(), "the contract is still known after its program was pushed out");
         let after = serde_json::to_value(lower_live_file(&first, &std).expect("lowers again")).expect("json");
         assert_eq!(before, after, "lowered again, the program is the same");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_file_that_does_not_lower_is_lowered_once_however_many_ask_and_again_once_it_changes() {
+        let dir = std::env::temp_dir().join(format!("orb-live-failed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("dir");
+        let std = minimal_std(&dir);
+        let broken = dir.join("broken.lolo");
+        std::fs::write(&broken, "app broken [\n  version: \"1.0.0\",\n]\n\norbital O {\n  trait T -> (((\n}\n").expect("write");
+        for _ in 0..50 {
+            assert!(live_contract(&broken, &std).is_none(), "a file that does not lower has no contract");
+        }
+        assert!(lower_live_file(&broken, &std).is_err(), "asking for its program reports the error");
+        assert_eq!(lowering_attempts(&broken), 1, "lowered once, however many asked");
+        let fixed = tiny(&dir, "fixed");
+        std::fs::copy(&fixed, &broken).expect("fix");
+        assert!(live_contract(&broken, &std).is_some(), "once it changes it lowers again");
+        assert_eq!(lowering_attempts(&broken), 2);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn control_a_file_that_lowers_is_also_lowered_once() {
+        let dir = std::env::temp_dir().join(format!("orb-live-ok-once-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("dir");
+        let std = minimal_std(&dir);
+        let ok = tiny(&dir, "lowers-once");
+        for _ in 0..20 {
+            assert!(live_contract(&ok, &std).is_some());
+        }
+        assert_eq!(lowering_attempts(&ok), 1);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
