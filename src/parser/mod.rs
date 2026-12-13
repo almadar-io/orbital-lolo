@@ -326,6 +326,13 @@ impl Parser {
     pub(crate) fn parse_config_value(
         &mut self,
     ) -> Result<(SExpression, Vec<(String, Span)>), ParseError> {
+        if let Some(name) = self.take_env_anchor()? {
+            let object = SExpression::object(orbital_core_base::schema::SObject::from([(
+                "$env".into(),
+                SExpression::string(name),
+            )]));
+            return Ok((object, Vec::new()));
+        }
         let prev_capture = self.event_ref_capture.replace(Vec::new());
         let prev_trail = std::mem::take(&mut self.expr_trail);
         let result = self.parse_sexpr_or_value();
@@ -3282,6 +3289,16 @@ mod tests {
             matches!(&bracket, SExpression::Array(items) if items.first() == Some(&SExpression::string("list"))),
             "{bracket:?}"
         );
+    }
+
+    #[test]
+    fn call_site_config_env_value_lowers_to_a_dollar_env_object() {
+        let value = config_override_default("      host: env S3_HOST");
+        let expected = SExpression::object(orbital_core_base::schema::SObject::from([(
+            "$env".into(),
+            SExpression::string("S3_HOST"),
+        )]));
+        assert_eq!(value, expected);
     }
 
     #[test]

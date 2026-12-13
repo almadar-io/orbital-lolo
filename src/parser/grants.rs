@@ -52,13 +52,29 @@ impl Parser {
     }
 
     /// Whether the next token is an anchor word (`exe`, `exe-dir`, `cwd`, `env`), in any installed language.
-    fn at_anchor(&self) -> bool {
+    pub(crate) fn at_anchor(&self) -> bool {
         match self.peek() {
             TokenKind::Identifier(raw) => {
                 let canon = self.lang.canon_any(raw).unwrap_or(raw.as_str());
                 ANCHOR_WORDS.contains(&canon)
             }
             _ => false,
+        }
+    }
+
+    /// `env NAME` when the next tokens are the env anchor word and a name; nothing consumed otherwise.
+    pub(crate) fn take_env_anchor(&mut self) -> Result<Option<String>, ParseError> {
+        let TokenKind::Identifier(raw) = self.peek() else {
+            return Ok(None);
+        };
+        if self.lang.canon_any(raw).unwrap_or(raw.as_str()) != "env"
+            || !matches!(self.peek_n(1), TokenKind::Identifier(_))
+        {
+            return Ok(None);
+        }
+        match self.parse_anchor("config")? {
+            GrantAnchor::Env(name) => Ok(Some(name)),
+            _ => unreachable!("the word was checked to be env"),
         }
     }
 

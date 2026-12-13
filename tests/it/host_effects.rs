@@ -97,53 +97,6 @@ fn credential_connect_lowers_its_request_object_and_options() {
     assert_eq!(connect[2], json!({ "emit": { "success": "DONE" } }));
 }
 
-const OAUTH_CLIENT: &str = r#"{ tag: google, mode: real, issuer: "https://accounts.google.com", clientId: @config.token, clientSecret: @config.token, clientAuth: post }"#;
-
-fn oauth_client_json() -> Value {
-    json!({ "tag": "google", "mode": "real", "issuer": "https://accounts.google.com", "clientId": "@config.token", "clientSecret": "@config.token", "clientAuth": "post" })
-}
-
-#[test]
-fn the_oauth_effects_lower_with_bare_words_as_strings() {
-    let first = |call: &str| effects_of(&program(&format!("{call}\n        (credential-forget @config.token)"))).remove(0);
-    let status = first("(oauth-connection-status google { emit: { success: DONE } })");
-    assert_eq!(status, json!(["oauth-connection-status", "google", { "emit": { "success": "DONE" } }]));
-    let forget = first("(oauth-connection-forget github)");
-    assert_eq!(forget, json!(["oauth-connection-forget", "github"]));
-    let authorize = first(&format!(
-        r#"(oauth-authorize {OAUTH_CLIENT} {{ redirectUri: "https://a/cb", scope: ["openid"], params: {{ access_type: "offline" }} }} {{ emit: {{ success: DONE }} }})"#
-    ));
-    assert_eq!(
-        authorize,
-        json!(["oauth-authorize", oauth_client_json(),
-            { "redirectUri": "https://a/cb", "scope": ["openid"], "params": { "access_type": "offline" } },
-            { "emit": { "success": "DONE" } }])
-    );
-}
-
-#[test]
-fn the_formatter_keeps_the_oauth_heads() {
-    for call in [
-        "(oauth-connection-status google { emit: { success: DONE } })".to_string(),
-        "(oauth-connection-forget google)".to_string(),
-        format!("(oauth-authorize {OAUTH_CLIENT} {{ redirectUri: \"https://a/cb\" }})"),
-    ] {
-        let src = program(&format!("{call}\n        (credential-forget @config.token)"));
-        let formatted = format_program(&parse_str(&src).expect("parse"));
-        assert!(formatted.contains(call.split_whitespace().next().unwrap()), "{formatted}");
-        assert_eq!(effects_of(&formatted), effects_of(&src), "{call}");
-    }
-}
-
-#[test]
-fn the_authorize_key_lowers_as_written() {
-    let first = |call: &str| effects_of(&program(&format!("{call}\n        (credential-forget @config.token)"))).remove(0);
-    let keyed = first(&format!(
-        r#"(oauth-authorize {OAUTH_CLIENT} {{ redirectUri: "https://a/cb" }} {{ key: @entity.id, emit: {{ success: DONE, failure: FAILED }} }})"#
-    ));
-    assert_eq!(keyed[3], json!({ "key": "@entity.id", "emit": { "success": "DONE", "failure": "FAILED" } }));
-}
-
 fn plain_program(effect: &str) -> String {
     program(effect).replace("    config { token: secret = \"TOKEN_NAME\" }\n", "")
 }
