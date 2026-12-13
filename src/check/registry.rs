@@ -210,6 +210,7 @@ type LiveKey = (PathBuf, Vec<(String, String, PathBuf, Option<PathBuf>)>);
 /// One file's lowering: its content hash, its program while it is among the most recently used, its contract and the reads it took.
 struct LiveEntry {
     hash: [u8; 32],
+    stamp: Option<String>,
     schema: Option<Arc<orbital_core_base::schema::OrbitalSchema>>,
     behavior: Arc<Behavior>,
     reads: orbital_core_base::read_set::ReadSet,
@@ -279,6 +280,21 @@ fn live_lowering(path: &Path, packages: &[BehaviorPackage], want_program: bool) 
             }
         }
     }
+    let stamp = orbital_core_base::read_set::stamp(path);
+    if stamp.is_some() {
+        let mut cache = live_cache().lock().expect("live lowering cache poisoned");
+        let hit = cache.entries.get(&key).filter(|e| e.stamp == stamp && e.reads.is_current()).map(|e| (e.schema.clone(), Arc::clone(&e.behavior), e.reads.clone()));
+        if let Some((schema, behavior, reads)) = hit {
+            if !want_program || schema.is_some() {
+                orbital_core_base::read_set::note(path);
+                reads.replay();
+                if schema.is_some() {
+                    cache.touch(&key);
+                }
+                return Ok(LiveLowering::Lowered(schema, behavior));
+            }
+        }
+    }
     let source = orbital_core_base::read_set::read_to_string(path)
         .map_err(|e| crate::LoloError::Io { path: label.clone(), message: e.to_string() })?;
     let hash: [u8; 32] = Sha256::digest(source.as_bytes()).into();
@@ -317,7 +333,7 @@ fn live_lowering(path: &Path, packages: &[BehaviorPackage], want_program: bool) 
     let schema = Arc::new(lowered?);
     let behavior = Arc::new(Behavior::from_program(&schema));
     let mut cache = live_cache().lock().expect("live lowering cache poisoned");
-    cache.entries.insert(key.clone(), LiveEntry { hash, schema: Some(Arc::clone(&schema)), behavior: Arc::clone(&behavior), reads });
+    cache.entries.insert(key.clone(), LiveEntry { hash, stamp, schema: Some(Arc::clone(&schema)), behavior: Arc::clone(&behavior), reads });
     cache.touch(&key);
     Ok(LiveLowering::Lowered(Some(schema), behavior))
 }
@@ -906,6 +922,26 @@ mod tests {
         for dir in [&frozen, &live] {
             let _ = std::fs::remove_dir_all(dir);
         }
+    }
+
+    #[test]
+    fn a_rewrite_of_identical_content_is_not_lowered_again_and_an_edit_is() {
+        let dir = std::env::temp_dir().join(format!("orb-live-rewrite-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("dir");
+        let std = minimal_std(&dir);
+        let path = tiny(&dir, "rew");
+        let lowerings = || LOWERINGS.with(std::cell::Cell::get);
+        let before = lowerings();
+        lower_live_file(&path, &std).expect("lowers");
+        let text = std::fs::read_to_string(&path).unwrap();
+        std::fs::write(&path, &text).expect("write");
+        lower_live_file(&path, &std).expect("lowers");
+        assert_eq!(lowerings(), before + 1, "same content, new stamp: reused by content hash");
+        std::fs::write(&path, text.replace("Orew", "Oedited")).expect("write");
+        lower_live_file(&path, &std).expect("lowers");
+        assert_eq!(lowerings(), before + 2, "an edited source is lowered again");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
