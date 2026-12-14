@@ -2339,3 +2339,43 @@ orbital Board {
 "#;
     round_trip(source, &options).expect("the public read reason survives unlower");
 }
+
+#[test]
+fn an_optional_alias_field_of_a_second_entity_keeps_its_question_mark() {
+    let source = r#"app optional-alias-field [version: "1.0.0"]
+type Snap = { scene : string!, gold : number! }
+
+orbital Room {
+  entity Run [runtime] {
+    id : string!
+  }
+  entity Saved [persistent: saved] {
+    id : string!
+    rev : number = 0
+    snap : Snap?
+  }
+  trait Play -> Run {
+    state idle
+  }
+  trait Store -> Saved {
+    state idle {
+      INIT -> idle
+        (fetch Saved { emit: { success: GOT, failure: FAILED } })
+      GOT -> idle
+      FAILED -> idle
+    }
+    emits {
+      GOT -> internal { data : Saved! }
+      FAILED -> internal { code : string! error : string! }
+    }
+  }
+}
+"#;
+    let Some(root) = monorepo_root() else { return };
+    let packages = orbital_core_base::behavior_packages::discover(&root, &root).expect("discover packages");
+    let options = LowerOptions { packages, ..Default::default() };
+    let lowered = parse_and_lower_str_with(source, &options).unwrap();
+    let printed = schema_to_lolo(&lowered).unwrap();
+    assert!(printed.contains("snap : Snap?"), "{printed}");
+    round_trip(source, &options).unwrap();
+}

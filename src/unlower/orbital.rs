@@ -143,7 +143,11 @@ pub(super) fn entity(
             .map(|fd| {
                 let mut f = entity_field(fd)?;
                 if let Some(te) = named_by_payload(&def.name, fd, hints, unions) {
-                    f.type_expr = te;
+                    // The payload names the alias; the field keeps its own nullability.
+                    f.type_expr = match (super::types::printed_nullable(fd.nullable), te) {
+                        (true, te @ crate::ast::TypeExpr::Optional(_)) | (false, te) => te,
+                        (true, te) => crate::ast::TypeExpr::Optional(Box::new(te)),
+                    };
                 }
                 Ok(f)
             })
