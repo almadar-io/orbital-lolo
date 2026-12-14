@@ -1670,5 +1670,5 @@ fn edge_a_list_and_a_record_default_print_whole_and_lower_again() {
         let source = format!("orbital O {{\n  config {{\n    k : string = \"\"\n  }}\n  entity E [runtime] {{\n    id : string!\n  }}\n  trait T -> E {{\n    initial: idle\n    state idle {{\n      INIT -> idle\n        (set @entity.id (str/concat \"\" (json/stringify {printed})))\n    }}\n  }}\n  page \"/t\" -> T\n}}\n");
         assert!(parse_and_lower_str(&source).is_ok(), "control: the printed {name} parses back: {printed}");
     }
-    assert!(record.contains("label: Home"), "{record}");
+    assert!(record.contains("label: Home") && record.contains("href: \"/\""), "a bare word prints bare and lowers back to its text: {record}");
 }

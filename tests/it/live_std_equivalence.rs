@@ -23,6 +23,7 @@ fn std_modal_contract_is_derived_from_its_lolo() {
     assert!(modal.has_orbital("ModalRecordOrbital"));
     let t = modal.trait_contract("ModalRecordModal").expect("trait");
     assert!(t.requires.is_empty());
+    // The web view of the split atom: the save handshake knobs (awaitSave, mode, reopenOnOpen, …) live on ModalRecordModel.
     let expect = [
         ("conditionalFields", "Map<string,SExpr>"),
         ("detailPattern", "pattern"),
