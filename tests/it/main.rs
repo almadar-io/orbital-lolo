@@ -16,6 +16,7 @@ mod event_ref_values;
 mod external_input;
 mod field_projection;
 mod formatter;
+mod hot_tag;
 mod host_context_inline;
 mod host_effects;
 mod http_effect;

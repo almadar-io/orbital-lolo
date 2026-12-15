@@ -218,6 +218,7 @@ fn tick_of(t: &TickDefinition) -> Result<Tick, UnlowerError> {
         applies_to: t.applies_to.clone().unwrap_or_default(),
         background: t.background,
         visible: t.while_visible,
+        hot: t.hot,
         span: Span::dummy(),
         guard_spans: Vec::new(),
         effect_spans: Vec::new(),
@@ -340,6 +341,7 @@ pub(super) fn trait_definition(
                 guard_spans: Vec::new(),
                 effect_spans: Vec::new(),
                 term_match: None,
+                hot: t.hot,
             });
         }
         tr.states.push(State {

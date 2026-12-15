@@ -1196,6 +1196,8 @@ pub struct Transition {
     /// Pure L1 sugar: `lower::expand_term_match` turns each arm into one
     /// ordinary guarded `Transition` before anything downstream ever sees it.
     pub term_match: Option<TermMatch>,
+    /// `[hot]`: every loop under this transition must compile to an island (P-039).
+    pub hot: bool,
 }
 
 /// Transition-position term-level `match` (Phase 2). Dispatches on a VALUE
@@ -1382,6 +1384,8 @@ pub struct Tick {
     pub background: bool,
     /// `[visible]`: a browser tick that pauses while its trait's output is off screen.
     pub visible: bool,
+    /// `[hot]`: every loop under this tick must compile to an island (P-039).
+    pub hot: bool,
     pub span: Span,
     /// L2 source-map spans captured while parsing `guard`. See
     /// [`Transition::guard_spans`].

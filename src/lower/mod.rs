@@ -1374,6 +1374,7 @@ fn lower_orbital(
                     effects: Some(orb.body.clone()),
                     ensures: None,
                     await_render: None,
+                    hot: false,
                 }],
             }
             .into(),

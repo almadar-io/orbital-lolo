@@ -149,8 +149,11 @@ pub enum ParseError {
     #[error("invalid persistence mode {value:?} at {}:{}: expected 'persistent', 'runtime', or 'shared'", span.line, span.col)]
     InvalidPersistenceMode { value: String, span: Span },
 
-    #[error("invalid tick tag {value:?} at {}:{}: expected 'background' or 'visible'", span.line, span.col)]
+    #[error("invalid tick tag {value:?} at {}:{}: expected 'background', 'visible' or 'hot'", span.line, span.col)]
     InvalidTickTag { value: String, span: Span },
+
+    #[error("invalid transition tag {value:?} at {}:{}: expected 'hot'", span.line, span.col)]
+    InvalidTransitionTag { value: String, span: Span },
 
     #[error("tick tags at {}:{} combine 'background' and 'visible': a background tick runs on the server, where nothing is on screen", span.line, span.col)]
     ConflictingTickTags { span: Span },
@@ -212,6 +215,7 @@ impl ParseError {
             | ParseError::UnknownKeyword { span, .. }
             | ParseError::InvalidPersistenceMode { span, .. }
             | ParseError::InvalidTickTag { span, .. }
+            | ParseError::InvalidTransitionTag { span, .. }
             | ParseError::ConflictingTickTags { span }
             | ParseError::SourcedListenAnnotation { span, .. }
             | ParseError::InvalidType { span, .. }
