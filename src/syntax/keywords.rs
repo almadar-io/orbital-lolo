@@ -135,10 +135,11 @@ const KEYWORDS: &[&str] = &[
 /// (`parse_type_body_atom`) plus `VALID_TYPE_PARAM_KINDS`.
 const SHAPES: &[&str] = &["Entity", "Trait", "Page", "Orbital", "Event"];
 
-/// `persistent runtime shared client server browser identity background visible store` — the
+/// `persistent runtime shared client server browser identity background visible hot store` — the
 /// entity `[...]` tag list (`parser/entity.rs parse_persistence_tag`), the trait
-/// `[client | server]` dispatch-mode words (`parser/trait.rs parse_trait_header_words`), and the tick
-/// `[background]` / `[visible]` flags (`parser/trait.rs parse_tick_tags`). `identity` and `store`
+/// `[client | server]` dispatch-mode words (`parser/trait.rs parse_trait_header_words`), the tick
+/// `[background]` / `[visible]` / `[hot]` flags (`parser/trait.rs parse_tick_tags`), and the transition `[hot]` flag
+/// (`parse_transition_tags`). `identity` and `store`
 /// are shared with `KEYWORDS` (same English word, same translation, B1 rule 3).
 const TAGS: &[&str] = &[
     "persistent",
@@ -151,6 +152,7 @@ const TAGS: &[&str] = &[
     "self",
     "background",
     "visible",
+    "hot",
     "store",
 ];
 

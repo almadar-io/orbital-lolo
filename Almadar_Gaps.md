@@ -7,7 +7,12 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
 - **Codes:** new gaps use this repo's prefix `G-ORBITAL-LOLO-`. Take the "Next code" below, then bump it in the same edit. Codes are never reused or renamed.
 - **Close by deleting.** Remove the entry in the same commit as the fix.
 
-Next code: `G-ORBITAL-LOLO-009`
+Next code: `G-ORBITAL-LOLO-010`
+
+- **G-ORBITAL-LOLO-009** [mechanical] — Unlowering drops a field's nullability: `unlower_round_trip::corpus_io_behaviors_sample` and `corpus_unlower_of_lower_is_equivalent_over_every_file` fail on main (2026-12-15) on `packages/almadar-behaviors/behaviors/lolo/trait-wars/atoms/trait-wars-play.lolo`: `IR differs at /orbitals/0/auxiliaryEntities/0/fields/2/nullable: before=true after=false` (.lolo → IR → .lolo → IR loses the field's `?`). Seen while testing the `[hot]` tag, which does not touch entity fields; the file was last changed 2026-12-14. Reproduce: `cargo test -p orbital-lolo --test it corpus_io_behaviors_sample`. Prevention: the round-trip test itself (rung 3, already catching it).
+  Severity: medium. Root cause: one-off.
+  Evidence: finding.
+  Validate-preventable: no.
 
 - **G-ORBITAL-LOLO-008** [mechanical] — `reference::language_data_export::language_reference_json_is_current` fails at HEAD 2026-12-02: `constructs.json is stale` (the exported language reference no longer matches what the lowerer declares; a peer's language change went in without `LANGUAGE_REFERENCE_WRITE=1`). Found at the P-060 checkpoint (426/427 lib tests pass; P-060's source-map change does not touch constructs). orbital-lolo. Reproduce: `cargo test -p orbital-lolo --lib language_reference_json`; fix by reviewing the diff and regenerating with `LANGUAGE_REFERENCE_WRITE=1`. Prevention rung: (3) the verifiers (the crate suite at the release check). Severity: low. Root cause: OK23.
 
