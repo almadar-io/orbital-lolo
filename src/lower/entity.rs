@@ -278,7 +278,7 @@ pub(crate) fn lower_field(
         shape.relation = Some(Box::new(RelationDefinition {
             entity: "@user".to_string(),
             entity_id: None,
-            cardinality: None,
+            cardinality: Some(Cardinality::One),
             on_delete: None,
             display: None,
         }));

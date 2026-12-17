@@ -167,6 +167,7 @@ orbital Notes {
     let owner = fields.as_array().unwrap().iter().find(|f| f["name"] == "ownerId").expect("ownerId");
     assert_eq!(owner["type"], "relation", "{owner}");
     assert_eq!(owner["relation"]["entity"], "@user", "{owner}");
+    assert_eq!(owner["relation"]["cardinality"], "one", "a singular @user field is one row, as a named entity field is: {owner}");
 }
 
 #[test]
