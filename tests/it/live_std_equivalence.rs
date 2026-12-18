@@ -26,6 +26,7 @@ fn std_modal_contract_is_derived_from_its_lolo() {
     // The web view of the split atom: the save handshake knobs (awaitSave, mode, reopenOnOpen, …) live on ModalRecordModel.
     let expect = [
         ("conditionalFields", "Map<string,SExpr>"),
+        ("descriptionHints", "boolean"),
         ("detailPattern", "pattern"),
         ("detailSlot", "slot"),
         ("fieldOverrides", "[ModalFieldOverride]"),
