@@ -90,6 +90,7 @@ const KEYWORDS: &[&str] = &[
     "gpu",
     "proc",
     "sched",
+    "clock",
     "credentials",
     "on",
     "name",

@@ -5,11 +5,11 @@ use super::*;
 use orbital_core_base::os_grants::{
     AnchoredExec, AnchoredFsGrant, AnchoredNetGrant, CredentialKind, DesktopKind, DevGrant, DevKind, FsGrant, FsMode, GrantAnchor,
     FfiGrant, GpuGrant, GpuKind, KernelGrant, KernelKind, KvMode, MemGrant, MemKind, NetGrant, NetKind, NetPart, OsGrants, ProcGrant, ProcKind, SchedGrant, SchedKind, StdioKind, SysKind,
-    gpu_target, parse_ffi_signature, proc_target, sched_target,
+    gpu_target, parse_ffi_signature, proc_target, sched_target, clock_target, ClockGrant, ClockKind,
 };
 
 pub(crate) const GRANT_KEYS: &[&str] =
-    &["fs", "exec", "net", "env", "stdio", "sys", "desktop", "kv", "dev", "mem", "kernel", "ffi", "gpu", "proc", "sched", "credentials"];
+    &["fs", "exec", "net", "env", "stdio", "sys", "desktop", "kv", "dev", "mem", "kernel", "ffi", "gpu", "proc", "sched", "clock", "credentials"];
 
 const ENTRY_INVALID: &str = "ORB_OS_GRANT_ENTRY_INVALID";
 
@@ -48,6 +48,7 @@ impl Parser {
             "gpu" => self.parse_gpu_grants(grants)?,
             "proc" => self.parse_proc_grants(grants)?,
             "sched" => self.parse_sched_grants(grants)?,
+            "clock" => self.parse_clock_grants(grants)?,
             _ => unreachable!("GRANT_KEYS covers every key"),
         }
         Ok(())
@@ -415,6 +416,63 @@ impl Parser {
         }
     }
 
+    /// `clock: { "introspect": [read], "deadline": [arm, cancel] }`.
+    fn parse_clock_grants(&mut self, grants: &mut OsGrants) -> Result<(), ParseError> {
+        self.expect_kind(&TokenKind::LBrace, "{")?;
+        loop {
+            self.skip_newlines();
+            if matches!(self.peek(), TokenKind::RBrace) {
+                self.advance();
+                return Ok(());
+            }
+            let span = self.peek_span();
+            let TokenKind::String(target) = self.peek().clone() else {
+                return Err(ParseError::InvalidOptionValue {
+                    code: ENTRY_INVALID,
+                    key: "clock".to_string(),
+                    message: "a clock target is a string: `\"introspect\"` or `\"deadline\"`".to_string(),
+                    span,
+                });
+            };
+            self.advance();
+            if clock_target(&target).is_none() {
+                return Err(ParseError::InvalidOptionValue {
+                    code: ENTRY_INVALID,
+                    key: "clock".to_string(),
+                    message: format!("`{target}` is not a clock target; write `\"introspect\"` or `\"deadline\"`"),
+                    span,
+                });
+            }
+            if grants.clock.iter().any(|g| g.target == target) {
+                return Err(ParseError::DuplicateOption { key: target, context: "clock", span });
+            }
+            self.expect_kind(&TokenKind::Colon, "':' after a grant target")?;
+            let kinds_span = self.peek_span();
+            let kinds = self.parse_grant_words("clock", ClockKind::ALL, |k| k.name())?;
+            if kinds.is_empty() {
+                return Err(ParseError::InvalidOptionValue {
+                    code: ENTRY_INVALID,
+                    key: "clock".to_string(),
+                    message: format!("`{target}` lists no kinds; name `read`, `arm` or `cancel`"),
+                    span: kinds_span,
+                });
+            }
+            if let (Some(owner), Some(kind)) = (clock_target(&target), kinds.iter().find(|kind| Some(kind.target()) != clock_target(&target))) {
+                return Err(ParseError::InvalidOptionValue {
+                    code: ENTRY_INVALID,
+                    key: "clock".to_string(),
+                    message: format!("`{target}` ({}) does not grant `{}`; it is a `{}` kind", owner.name(), kind.name(), kind.target().name()),
+                    span: kinds_span,
+                });
+            }
+            grants.clock.push(ClockGrant { target, kinds });
+            self.skip_newlines();
+            if matches!(self.peek(), TokenKind::Comma) {
+                self.advance();
+            }
+        }
+    }
+
     fn parse_gpu_grants(&mut self, grants: &mut OsGrants) -> Result<(), ParseError> {
         self.expect_kind(&TokenKind::LBrace, "{")?;
         loop {
@@ -728,6 +786,16 @@ mod tests {
         let program = parse_str(source).unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(program.app.os_grants.proc.len(), 3);
         for (from, to) in [("[create, drop]", "[create, post]"), ("[read]", "[create]"), ("\"mailbox\"", "\"queue\""), ("[post, take, hold, release, monitor]", "[]")] {
+            assert!(parse_str(&source.replace(from, to)).is_err(), "edge: {to}");
+        }
+    }
+
+    #[test]
+    fn a_clock_grant_lists_each_kind_only_under_its_own_target() {
+        let source = "app x [\n  version: \"1.0.0\",\n  clock: { \"deadline\": [arm, cancel], \"introspect\": [read] }\n]\norbital O {\n  entity E {\n    id : string!\n  }\n}\n";
+        let program = parse_str(source).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(program.app.os_grants.clock.len(), 2);
+        for (from, to) in [("[arm, cancel]", "[arm, read]"), ("[read]", "[arm]"), ("\"deadline\"", "\"mailbox\""), ("[arm, cancel]", "[]")] {
             assert!(parse_str(&source.replace(from, to)).is_err(), "edge: {to}");
         }
     }

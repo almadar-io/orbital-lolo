@@ -51,6 +51,7 @@ pub(crate) const APP_MODIFIERS: &[&str] = &[
     "gpu",
     "proc",
     "sched",
+    "clock",
     "credentials",
     "deployment",
     "public",
