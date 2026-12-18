@@ -1280,17 +1280,17 @@ impl Parser {
         let span = self.peek_span();
         if let TokenKind::Lifecycle(name) = self.peek().clone() {
             self.advance();
-            // The route mount's announcement (EXEC-SEED-7) is the one lifecycle event a listen hears.
-            if name != "$MOUNT" {
+            // The route mount's announcement (EXEC-SEED-7) and a monitored process's end (`$PROC_DOWN`, EXEC-CONC) are the lifecycle events a listen hears.
+            if name != "$MOUNT" && name != "$PROC_DOWN" {
                 return Err(ParseError::UnexpectedToken {
-                    expected: "`$MOUNT` (the route mount's announcement is the one lifecycle event a listens head names)".to_string(),
+                    expected: "`$MOUNT` or `$PROC_DOWN` (the route mount's announcement and a monitored process's end are the lifecycle events a listens head names)".to_string(),
                     got: name,
                     span,
                 });
             }
             if !matches!(self.peek(), TokenKind::Arrow | TokenKind::UnicodeArrow) {
                 return Err(ParseError::UnexpectedToken {
-                    expected: "`$MOUNT -> TRIGGER`".to_string(),
+                    expected: format!("`{name} -> TRIGGER`"),
                     got: format!("{:?}", self.peek()),
                     span: self.peek_span(),
                 });

@@ -6,7 +6,7 @@
 //! line before the node that follows them (re-indented to the output).
 
 use orbital_core_base::os_grants::{
-    CredentialKind, DesktopKind, DevKind, FsMode, GpuKind, KernelKind, KvMode, MemKind, NetKind, NetPart, OsGrants, StdioKind, SysKind,
+    CredentialKind, DesktopKind, DevKind, FsMode, GpuKind, KernelKind, KvMode, MemKind, NetKind, NetPart, OsGrants, ProcKind, SchedKind, StdioKind, SysKind,
 };
 use orbital_core_base::schema::SExpression;
 use std::collections::HashMap;
@@ -647,6 +647,40 @@ impl Formatter {
                         f.write_quoted_string(&grant.target);
                         f.output
                             .push_str(&format!(": [{}]", names(&grant.kinds, MemKind::name)));
+                    }
+                    f.output.push_str(" }");
+                }),
+            ));
+        }
+        if !grants.proc.is_empty() {
+            entries.push((
+                "proc",
+                Box::new(move |f: &mut Self| {
+                    f.output.push_str("{ ");
+                    for (i, grant) in grants.proc.iter().enumerate() {
+                        if i > 0 {
+                            f.output.push_str(", ");
+                        }
+                        f.write_quoted_string(&grant.target);
+                        f.output
+                            .push_str(&format!(": [{}]", names(&grant.kinds, ProcKind::name)));
+                    }
+                    f.output.push_str(" }");
+                }),
+            ));
+        }
+        if !grants.sched.is_empty() {
+            entries.push((
+                "sched",
+                Box::new(move |f: &mut Self| {
+                    f.output.push_str("{ ");
+                    for (i, grant) in grants.sched.iter().enumerate() {
+                        if i > 0 {
+                            f.output.push_str(", ");
+                        }
+                        f.write_quoted_string(&grant.target);
+                        f.output
+                            .push_str(&format!(": [{}]", names(&grant.kinds, SchedKind::name)));
                     }
                     f.output.push_str(" }");
                 }),

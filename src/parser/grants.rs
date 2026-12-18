@@ -4,12 +4,12 @@
 use super::*;
 use orbital_core_base::os_grants::{
     AnchoredExec, AnchoredFsGrant, AnchoredNetGrant, CredentialKind, DesktopKind, DevGrant, DevKind, FsGrant, FsMode, GrantAnchor,
-    FfiGrant, GpuGrant, GpuKind, KernelGrant, KernelKind, KvMode, MemGrant, MemKind, NetGrant, NetKind, NetPart, OsGrants, StdioKind, SysKind,
-    gpu_target, parse_ffi_signature,
+    FfiGrant, GpuGrant, GpuKind, KernelGrant, KernelKind, KvMode, MemGrant, MemKind, NetGrant, NetKind, NetPart, OsGrants, ProcGrant, ProcKind, SchedGrant, SchedKind, StdioKind, SysKind,
+    gpu_target, parse_ffi_signature, proc_target, sched_target,
 };
 
 pub(crate) const GRANT_KEYS: &[&str] =
-    &["fs", "exec", "net", "env", "stdio", "sys", "desktop", "kv", "dev", "mem", "kernel", "ffi", "gpu", "credentials"];
+    &["fs", "exec", "net", "env", "stdio", "sys", "desktop", "kv", "dev", "mem", "kernel", "ffi", "gpu", "proc", "sched", "credentials"];
 
 const ENTRY_INVALID: &str = "ORB_OS_GRANT_ENTRY_INVALID";
 
@@ -46,6 +46,8 @@ impl Parser {
             "kernel" => self.parse_kernel_grants(grants)?,
             "ffi" => self.parse_ffi_grants(grants)?,
             "gpu" => self.parse_gpu_grants(grants)?,
+            "proc" => self.parse_proc_grants(grants)?,
+            "sched" => self.parse_sched_grants(grants)?,
             _ => unreachable!("GRANT_KEYS covers every key"),
         }
         Ok(())
@@ -299,6 +301,120 @@ impl Parser {
     }
 
     /// `gpu: { "device:<maxBytes>": [open, compute, render, readback] }`.
+    /// `proc: { "introspect": [read], "lifecycle": [create, drop], "mailbox": [post, take, hold, release, monitor] }`.
+    fn parse_proc_grants(&mut self, grants: &mut OsGrants) -> Result<(), ParseError> {
+        self.expect_kind(&TokenKind::LBrace, "{")?;
+        loop {
+            self.skip_newlines();
+            if matches!(self.peek(), TokenKind::RBrace) {
+                self.advance();
+                return Ok(());
+            }
+            let span = self.peek_span();
+            let TokenKind::String(target) = self.peek().clone() else {
+                return Err(ParseError::InvalidOptionValue {
+                    code: ENTRY_INVALID,
+                    key: "proc".to_string(),
+                    message: "a proc target is a string: `\"introspect\"`, `\"lifecycle\"` or `\"mailbox\"`".to_string(),
+                    span,
+                });
+            };
+            self.advance();
+            if proc_target(&target).is_none() {
+                return Err(ParseError::InvalidOptionValue {
+                    code: ENTRY_INVALID,
+                    key: "proc".to_string(),
+                    message: format!("`{target}` is not a proc target; write `\"introspect\"`, `\"lifecycle\"` or `\"mailbox\"`"),
+                    span,
+                });
+            }
+            if grants.proc.iter().any(|g| g.target == target) {
+                return Err(ParseError::DuplicateOption { key: target, context: "proc", span });
+            }
+            self.expect_kind(&TokenKind::Colon, "':' after a grant target")?;
+            let kinds_span = self.peek_span();
+            let kinds = self.parse_grant_words("proc", ProcKind::ALL, |k| k.name())?;
+            if kinds.is_empty() {
+                return Err(ParseError::InvalidOptionValue {
+                    code: ENTRY_INVALID,
+                    key: "proc".to_string(),
+                    message: format!("`{target}` lists no kinds; name `read`, `create`, `drop`, `post`, `take`, `hold`, `release` or `monitor`"),
+                    span: kinds_span,
+                });
+            }
+            if let (Some(owner), Some(kind)) = (proc_target(&target), kinds.iter().find(|kind| Some(kind.target()) != proc_target(&target))) {
+                return Err(ParseError::InvalidOptionValue {
+                    code: ENTRY_INVALID,
+                    key: "proc".to_string(),
+                    message: format!("`{target}` ({}) does not grant `{}`; it is a `{}` kind", owner.name(), kind.name(), kind.target().name()),
+                    span: kinds_span,
+                });
+            }
+            grants.proc.push(ProcGrant { target, kinds });
+            self.skip_newlines();
+            if matches!(self.peek(), TokenKind::Comma) {
+                self.advance();
+            }
+        }
+    }
+
+    /// `sched: { "introspect": [read], "queue": [push, take, steal, park, unpark] }`.
+    fn parse_sched_grants(&mut self, grants: &mut OsGrants) -> Result<(), ParseError> {
+        self.expect_kind(&TokenKind::LBrace, "{")?;
+        loop {
+            self.skip_newlines();
+            if matches!(self.peek(), TokenKind::RBrace) {
+                self.advance();
+                return Ok(());
+            }
+            let span = self.peek_span();
+            let TokenKind::String(target) = self.peek().clone() else {
+                return Err(ParseError::InvalidOptionValue {
+                    code: ENTRY_INVALID,
+                    key: "sched".to_string(),
+                    message: "a sched target is a string: `\"introspect\"` or `\"queue\"`".to_string(),
+                    span,
+                });
+            };
+            self.advance();
+            if sched_target(&target).is_none() {
+                return Err(ParseError::InvalidOptionValue {
+                    code: ENTRY_INVALID,
+                    key: "sched".to_string(),
+                    message: format!("`{target}` is not a sched target; write `\"introspect\"` or `\"queue\"`"),
+                    span,
+                });
+            }
+            if grants.sched.iter().any(|g| g.target == target) {
+                return Err(ParseError::DuplicateOption { key: target, context: "sched", span });
+            }
+            self.expect_kind(&TokenKind::Colon, "':' after a grant target")?;
+            let kinds_span = self.peek_span();
+            let kinds = self.parse_grant_words("sched", SchedKind::ALL, |k| k.name())?;
+            if kinds.is_empty() {
+                return Err(ParseError::InvalidOptionValue {
+                    code: ENTRY_INVALID,
+                    key: "sched".to_string(),
+                    message: format!("`{target}` lists no kinds; name `read`, `push`, `take`, `steal`, `park` or `unpark`"),
+                    span: kinds_span,
+                });
+            }
+            if let (Some(owner), Some(kind)) = (sched_target(&target), kinds.iter().find(|kind| Some(kind.target()) != sched_target(&target))) {
+                return Err(ParseError::InvalidOptionValue {
+                    code: ENTRY_INVALID,
+                    key: "sched".to_string(),
+                    message: format!("`{target}` ({}) does not grant `{}`; it is a `{}` kind", owner.name(), kind.name(), kind.target().name()),
+                    span: kinds_span,
+                });
+            }
+            grants.sched.push(SchedGrant { target, kinds });
+            self.skip_newlines();
+            if matches!(self.peek(), TokenKind::Comma) {
+                self.advance();
+            }
+        }
+    }
+
     fn parse_gpu_grants(&mut self, grants: &mut OsGrants) -> Result<(), ParseError> {
         self.expect_kind(&TokenKind::LBrace, "{")?;
         loop {
@@ -604,6 +720,26 @@ mod tests {
         let program = parse_str(source).unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(program.app.os_grants.gpu.len(), 2);
         assert!(parse_str(&source.replace("device:8192", "device:4096")).is_err(), "edge: a target named twice");
+    }
+
+    #[test]
+    fn a_proc_grant_lists_each_kind_only_under_its_own_target() {
+        let source = "app x [\n  version: \"1.0.0\",\n  proc: { \"lifecycle\": [create, drop], \"mailbox\": [post, take, hold, release, monitor], \"introspect\": [read] }\n]\norbital O {\n  entity E {\n    id : string!\n  }\n}\n";
+        let program = parse_str(source).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(program.app.os_grants.proc.len(), 3);
+        for (from, to) in [("[create, drop]", "[create, post]"), ("[read]", "[create]"), ("\"mailbox\"", "\"queue\""), ("[post, take, hold, release, monitor]", "[]")] {
+            assert!(parse_str(&source.replace(from, to)).is_err(), "edge: {to}");
+        }
+    }
+
+    #[test]
+    fn a_sched_grant_lists_each_kind_only_under_its_own_target() {
+        let source = "app x [\n  version: \"1.0.0\",\n  sched: { \"queue\": [push, take, steal, park, unpark], \"introspect\": [read] }\n]\norbital O {\n  entity E {\n    id : string!\n  }\n}\n";
+        let program = parse_str(source).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(program.app.os_grants.sched.len(), 2);
+        for (from, to) in [("[push, take, steal, park, unpark]", "[push, read]"), ("[read]", "[push]"), ("\"queue\"", "\"mailbox\""), ("[push, take, steal, park, unpark]", "[]")] {
+            assert!(parse_str(&source.replace(from, to)).is_err(), "edge: {to}");
+        }
     }
 
     #[test]
