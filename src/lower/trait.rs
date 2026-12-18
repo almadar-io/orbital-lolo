@@ -229,6 +229,18 @@ pub(crate) fn lower_trait_decl(
     }
 }
 
+fn non_empty_map(
+    construct: &str,
+    map: Option<IndexMap<String, String>>,
+) -> Result<Option<IndexMap<NonEmptyText, NonEmptyText>>, LowerError> {
+    map.map(|m| {
+        m.into_iter()
+            .map(|(k, v)| Ok((non_empty_text(construct, &k)?, non_empty_text(construct, &v)?)))
+            .collect()
+    })
+    .transpose()
+}
+
 /// The lowered override surface of one trait-reference body (`events fields config
 /// listens emitsScope`) — shared by `trait X = A.traits.Y { … }` and an orbital import's
 /// `traits { Y { … } }` entries.
@@ -271,7 +283,7 @@ pub(crate) fn lower_call_site_overrides(
             cross_orbital_listens
                 .into_iter()
                 .map(lower_listen)
-                .collect(),
+                .collect::<Result<Vec<_>, LowerError>>()?,
         )
     };
 
@@ -459,9 +471,12 @@ pub(crate) fn lower_trait_reference(
                     args: flat,
                 });
             }
-            let mut map: IndexMap<String, String> = IndexMap::new();
+            let mut map: IndexMap<NonEmptyText, NonEmptyText> = IndexMap::new();
             for pair in flat.chunks(2) {
-                map.insert(pair[0].clone(), pair[1].clone());
+                map.insert(
+                    non_empty_text("trait type argument name", &pair[0])?,
+                    non_empty_text("trait type argument value", &pair[1])?,
+                );
             }
             Some(map)
         }
@@ -474,6 +489,8 @@ pub(crate) fn lower_trait_reference(
         config,
         fields,
     } = lower_call_site_overrides(ref_data, &t.listens, aliases, entity_names)?;
+    let events = non_empty_map("trait reference `events` entry", events)?;
+    let fields = non_empty_map("trait reference `fields` entry", fields)?;
 
     Ok(TraitReference::Reference {
         dispatch: t.dispatch.map(lower_dispatch),
@@ -532,7 +549,7 @@ pub(crate) fn lower_trait(
         let is_initial = initial_name.as_deref() == Some(state.name.as_str());
         states.push((
             StateDefinition {
-                name: state.name.clone(),
+                name: non_empty_text("state name", &state.name)?,
                 is_initial: if is_initial { Some(true) } else { None },
                 is_terminal: None,
                 description: None,
@@ -755,7 +772,7 @@ pub(crate) fn lower_trait(
                         description: f.description.clone(),
                         properties: properties.map(Into::into),
                         type_when,
-                        entity,
+                        entity: opt_non_empty_text("payload field entity", entity.as_deref())?,
                         projected_from: projected.map(Box::new),
                         items: union_items.map(|(_, items)| items),
                         relation: None,
@@ -766,9 +783,9 @@ pub(crate) fn lower_trait(
                         aliases,
                         &trait_type_params,
                     );
-                    field
+                    Ok(field)
                 })
-                .collect()
+                .collect::<Result<Vec<_>, LowerError>>()?
         } else {
             // Bare local listen entry: rely on the orbital-scope
             // `type X = Event { ... }` alias to supply the payload shape;
@@ -1013,7 +1030,7 @@ pub(crate) fn lower_trait(
             cross_orbital_listens
                 .into_iter()
                 .map(lower_listen)
-                .collect(),
+                .collect::<Result<Vec<_>, LowerError>>()?,
         )
     };
     let ticks = if t.ticks.is_empty() {
@@ -1047,8 +1064,8 @@ pub(crate) fn lower_trait(
         .states
         .iter()
         .filter_map(|state| state.time_bound.map(|ms| (state, ms)))
-        .map(|(state, ms)| TickDefinition {
-            name: format!("{}StateTimeout", state.name),
+        .map(|(state, ms)| Ok(TickDefinition {
+            name: non_empty_text("tick name", &format!("{}StateTimeout", state.name))?,
             interval: Some(StringOrNumber::Number(STATE_BOUND_CHECK_MS as f64)),
             at: None,
             guard: None,
@@ -1060,8 +1077,8 @@ pub(crate) fn lower_trait(
             while_visible: false,
             hot: false,
             after_entry_ms: Some(ms),
-        })
-        .collect();
+        }))
+        .collect::<Result<Vec<_>, LowerError>>()?;
     let ticks = match (ticks, bounded.is_empty()) {
         (ticks, true) => ticks,
         (None, false) => Some(bounded),
@@ -1168,12 +1185,14 @@ pub(crate) fn lower_trait(
             Some(
                 t.type_params
                     .iter()
-                    .map(|p| orbital_core_base::schema::TraitTypeParamDef {
-                        name: p.name.clone(),
-                        kind: p.kind.clone(),
-                        default: p.default.clone(),
+                    .map(|p| {
+                        Ok(orbital_core_base::schema::TraitTypeParamDef {
+                            name: non_empty_text("trait type parameter name", &p.name)?,
+                            kind: non_empty_text("trait type parameter kind", &p.kind)?,
+                            default: opt_non_empty_text("trait type parameter default", p.default.as_deref())?,
+                        })
                     })
-                    .collect(),
+                    .collect::<Result<Vec<_>, LowerError>>()?,
             )
         },
         type_args: None,

@@ -27,7 +27,8 @@ orbital Home {
 #[test]
 fn the_locales_header_lowers_to_schema_locales() {
     let schema = parse_and_lower_str(HOME).expect("lower");
-    assert_eq!(schema.locales, Some(vec!["en".into(), "ar".into(), "sl".into()]));
+    let locales: Option<Vec<&str>> = schema.locales.as_ref().map(|l| l.iter().map(|t| t.as_str()).collect());
+    assert_eq!(locales, Some(vec!["en", "ar", "sl"]));
 }
 
 #[test]

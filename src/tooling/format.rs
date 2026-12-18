@@ -420,11 +420,11 @@ impl Formatter {
             ));
         }
         for (key, value) in [
-            ("origin", &app.site.origin),
-            ("icon", &app.site.icon),
-            ("siteName", &app.site.name),
-            ("signIn", &app.site.sign_in),
-            ("image", &app.site.image),
+            ("origin", app.site.origin.as_deref()),
+            ("icon", app.site.icon.as_deref()),
+            ("siteName", app.site.name.as_deref()),
+            ("signIn", app.site.sign_in.as_deref()),
+            ("image", app.site.image.as_deref()),
         ] {
             if let Some(v) = value {
                 entries.push((key, Box::new(move |f: &mut Self| f.write_quoted_string(v))));

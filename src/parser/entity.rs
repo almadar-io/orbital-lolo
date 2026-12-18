@@ -216,7 +216,12 @@ impl Parser {
                     _ => return Err(nearest_invalid()),
                 };
                 let dimension = match spec.get("dimension") {
-                    Some(SExpression::Number(n)) if n.fract() == 0.0 && *n >= 1.0 && *n <= u32::MAX as f64 => *n as u32,
+                    Some(SExpression::Number(n)) if n.fract() == 0.0 && *n >= 1.0 && *n <= u32::MAX as f64 => {
+                        match std::num::NonZeroU32::new(*n as u32) {
+                            Some(d) => d,
+                            None => return Err(nearest_invalid()),
+                        }
+                    }
                     _ => return Err(nearest_invalid()),
                 };
                 Some(orbital_core_base::schema::IndexNearest { field, dimension })

@@ -3,7 +3,7 @@
 //! lowers to `reference.pageModifiers`, keyed by the upstream path. A page
 //! takes `translationOf:` to name its translation group.
 
-use orbital_core_base::schema::{PageAccess, PageIndexing, PageMeta, PageRef};
+use orbital_core_base::schema::{NonEmptyText, PageAccess, PageIndexing, PageMeta, PageRef};
 use orbital_lolo::{format_program, parse_and_lower_str, parse_str};
 
 fn import(entry: &str) -> String {
@@ -45,7 +45,7 @@ fn a_remap_entry_bracket_lowers_to_page_modifiers_by_upstream_path() {
         .expect("modifiers");
     assert_eq!(m.access, Some(PageAccess::Public));
     assert_eq!(m.indexing, Some(PageIndexing::Noindex));
-    assert_eq!(m.title, Some(PageMeta::message("arcade:game.snake.title")));
+    assert_eq!(m.title, Some(PageMeta::message(NonEmptyText::lit("arcade:game.snake.title"))));
     assert!(m.description.is_none() && m.translation_of.is_none());
 }
 
@@ -144,10 +144,8 @@ fn a_remap_entry_declares_the_pages_nav_entry() {
         .expect("modifiers");
     assert_eq!(m.label.as_deref(), Some("Snake"));
     assert_eq!(m.icon.as_deref(), Some("gamepad"));
-    assert_eq!(
-        m.roles,
-        Some(vec!["player".to_string(), "admin".to_string()])
-    );
+    let roles: Option<Vec<&str>> = m.roles.as_ref().map(|r| r.iter().map(|t| t.as_str()).collect());
+    assert_eq!(roles, Some(vec!["player", "admin"]));
 }
 
 #[test]

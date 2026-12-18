@@ -292,11 +292,13 @@ pub(crate) fn lower_orbital_reference(
             Some(
                 orb.import_listens
                     .iter()
-                    .map(|l| orbital_core_base::schema::OrbitalRefListen {
-                        trait_name: l.target_trait.clone().unwrap_or_default(),
-                        listen: crate::lower::emit_listen::lower_listen(l),
+                    .map(|l| {
+                        Ok(orbital_core_base::schema::OrbitalRefListen {
+                            trait_name: l.target_trait.clone().unwrap_or_default(),
+                            listen: crate::lower::emit_listen::lower_listen(l)?,
+                        })
                     })
-                    .collect(),
+                    .collect::<Result<Vec<_>, LowerError>>()?,
             )
         },
     };

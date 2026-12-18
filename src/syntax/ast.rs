@@ -5,7 +5,7 @@
 //! structure" and the EBNF grammar at the bottom of that document.
 
 use orbital_core_base::json_value::{from_json_value};
-use orbital_core_base::schema::SExpression;
+use orbital_core_base::schema::{NonEmptyText, SExpression};
 use serde::{Deserialize, Serialize};
 
 pub use orbital_core_base::lolo_lexer::{Comment, Span};
@@ -1467,15 +1467,15 @@ pub struct Page {
     /// Human nav label — `@label "..."` annotation below the page line.
     pub label: Option<String>,
     /// Nav entry roles — `@roles "a, b"` annotation below the page line.
-    pub roles: Option<Vec<String>>,
+    pub roles: Option<Vec<NonEmptyText>>,
     pub access: Option<orbital_core_base::schema::PageAccess>,
     pub indexing: Option<orbital_core_base::schema::PageIndexing>,
     pub title: Option<orbital_core_base::schema::PageMeta>,
     pub description: Option<orbital_core_base::schema::PageMeta>,
     /// `translationOf:` — the translation group this page belongs to.
-    pub translation_of: Option<String>,
+    pub translation_of: Option<NonEmptyText>,
     /// `image:` — the page's share image.
-    pub image: Option<String>,
+    pub image: Option<NonEmptyText>,
 }
 
 /// Top-level AST returned by the parser. The compiler-facing entry point is

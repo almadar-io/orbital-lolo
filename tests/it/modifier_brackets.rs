@@ -2,7 +2,7 @@
 //! `app NAME [version: …, description: …, theme: …, locales: […], …]` and
 //! `page "/p" -> A, B [view: …, access: …, title: …]`.
 
-use orbital_core_base::schema::{PageAccess, PageIndexing, PageMeta, PageRef};
+use orbital_core_base::schema::{NonEmptyText, PageAccess, PageIndexing, PageMeta, PageRef};
 use orbital_lolo::{format_program, parse_and_lower_str, parse_str};
 
 const BODY: &str = r#"
@@ -321,7 +321,8 @@ fn an_inline_theme_block_is_a_bracket_value() {
         schema.theme,
         Some(orbital_core_base::schema::ThemeRef::Inline(_))
     ));
-    assert_eq!(schema.locales, Some(vec!["en".to_string()]));
+    let locales: Option<Vec<&str>> = schema.locales.as_ref().map(|l| l.iter().map(|t| t.as_str()).collect());
+    assert_eq!(locales, Some(vec!["en"]));
 }
 
 #[test]
@@ -356,7 +357,7 @@ fn page_modifiers_lower_onto_the_page() {
     assert_eq!(page.title, Some(PageMeta::Literal("Home".to_string())));
     assert_eq!(
         page.description,
-        Some(PageMeta::message("std-home:meta.description"))
+        Some(PageMeta::message(NonEmptyText::lit("std-home:meta.description")))
     );
 }
 
@@ -974,7 +975,7 @@ fn share_images_survive_format_and_unlower() {
     assert_eq!(images(&parse_and_lower_str(&formatted).expect("reparse")), images(&schema), "{formatted}");
     let text = orbital_lolo::schema_to_lolo(&schema).expect("schema_to_lolo");
     assert_eq!(images(&parse_and_lower_str(&text).expect("lower the unlowered text")), images(&schema), "{text}");
-    assert_eq!(images(&schema), (Some("/img/share.jpg".to_string()), Some("/img/home.jpg".to_string())));
+    assert_eq!(images(&schema), (Some(orbital_core_base::schema::NonEmptyText::lit("/img/share.jpg")), Some(orbital_core_base::schema::NonEmptyText::lit("/img/home.jpg"))));
 }
 
 // G-CROSS-805: the app header names the client hosts the program targets.

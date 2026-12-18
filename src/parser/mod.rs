@@ -788,9 +788,9 @@ impl Parser {
                     }
                     "public" => public = Some(p.parse_option_string(key)?),
                     "origin" => site.origin = Some(p.parse_option_string(key)?),
-                    "icon" => site.icon = Some(p.parse_option_string(key)?),
-                    "siteName" => site.name = Some(p.parse_option_string(key)?),
-                    "image" => site.image = Some(p.parse_option_string(key)?),
+                    "icon" => site.icon = Some(p.parse_option_text(key)?),
+                    "siteName" => site.name = Some(p.parse_option_text(key)?),
+                    "image" => site.image = Some(p.parse_option_text(key)?),
                     "signIn" => site.sign_in = Some(p.parse_option_string(key)?),
                     "entries" => site.entries = p.parse_string_items(key)?,
                     _ => unreachable!("APP_MODIFIERS covers every key"),
@@ -1067,25 +1067,27 @@ impl Parser {
             }
             "title" => mods.title = Some(self.parse_page_meta(key)?),
             "description" => mods.description = Some(self.parse_page_meta(key)?),
-            "translationOf" => mods.translation_of = Some(self.parse_option_string(key)?),
+            "translationOf" => mods.translation_of = Some(self.parse_option_text(key)?),
             "label" => mods.label = Some(self.parse_option_string(key)?),
             "icon" => mods.icon = Some(self.parse_option_string(key)?),
             "roles" => mods.roles = Some(self.parse_role_list(key)?),
-            "image" => mods.image = Some(self.parse_option_string(key)?),
+            "image" => mods.image = Some(self.parse_option_text(key)?),
             _ => unreachable!("REMAP_PAGE_MODIFIERS covers every head key"),
         }
         Ok(())
     }
 
     /// A nav entry's roles: one quoted, comma-separated list of role words.
-    pub(crate) fn parse_role_list(&mut self, key: &str) -> Result<Vec<String>, ParseError> {
+    pub(crate) fn parse_role_list(
+        &mut self,
+        key: &str,
+    ) -> Result<Vec<orbital_core_base::schema::NonEmptyText>, ParseError> {
         let span = self.peek_span();
         let raw = self.parse_option_string(key)?;
-        let roles: Vec<String> = raw
+        let roles: Vec<orbital_core_base::schema::NonEmptyText> = raw
             .split(',')
             .map(str::trim)
-            .filter(|r| !r.is_empty())
-            .map(str::to_string)
+            .filter_map(|r| orbital_core_base::schema::NonEmptyText::new(r.to_string()).ok())
             .collect();
         if roles.is_empty() {
             return Err(ParseError::InvalidOptionValue {
@@ -1096,6 +1098,20 @@ impl Parser {
             });
         }
         Ok(roles)
+    }
+
+    pub(crate) fn parse_option_text(
+        &mut self,
+        key: &str,
+    ) -> Result<orbital_core_base::schema::NonEmptyText, ParseError> {
+        let span = self.peek_span();
+        let text = self.parse_option_string(key)?;
+        orbital_core_base::schema::NonEmptyText::new(text).map_err(|_| ParseError::InvalidOptionValue {
+            code: "ORB_L_OPTION_VALUE",
+            key: key.to_string(),
+            message: "expected a non-empty string".to_string(),
+            span,
+        })
     }
 
     pub(crate) fn parse_option_string(&mut self, key: &str) -> Result<String, ParseError> {
@@ -1171,7 +1187,14 @@ impl Parser {
         if let SExpression::Array(items) = &expr {
             if let [SExpression::String(op), SExpression::String(k)] = items.as_slice() {
                 if op == "i18n/t" && !k.starts_with('@') {
-                    return Ok(PageMeta::message(k.clone()));
+                    let key_text = orbital_core_base::schema::NonEmptyText::new(k.as_str().to_string())
+                        .map_err(|_| ParseError::InvalidOptionValue {
+                            code: "ORB_I18N_KEY_INVALID",
+                            key: key.to_string(),
+                            message: "a message key must not be empty".to_string(),
+                            span,
+                        })?;
+                    return Ok(PageMeta::message(key_text));
                 }
             }
         }

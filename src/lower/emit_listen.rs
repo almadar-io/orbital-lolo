@@ -363,7 +363,7 @@ pub(crate) fn lower_emit(
                 description: None,
                 properties: Some(nested.into()),
                 type_when: None,
-                entity: Some(type_name.clone()),
+                entity: Some(non_empty_text("payload field entity", type_name)?),
                 projected_from: projected.clone().map(Box::new),
                 items: None,
                 relation: None,
@@ -393,7 +393,7 @@ pub(crate) fn lower_emit(
                         description: None,
                         properties: Some(nested.into()),
                         type_when: None,
-                        entity: Some(type_name.clone()),
+                        entity: Some(non_empty_text("payload field entity", type_name)?),
                         projected_from: projected.clone().map(Box::new),
                         items: None,
                         relation: None,
@@ -945,7 +945,7 @@ pub(crate) fn type_expr_to_payload_fields(
                     description: None,
                     properties: properties.map(Into::into),
                     type_when: None,
-                    entity,
+                    entity: opt_non_empty_text("payload field entity", entity.as_deref())?,
                     projected_from: None,
                     items: union_items.map(|(_, items)| items),
                     relation: None,
@@ -1561,7 +1561,7 @@ fn resolve_payload_type(
     })
 }
 
-pub(crate) fn lower_listen(l: &Listen) -> ListenDefinition {
+pub(crate) fn lower_listen(l: &Listen) -> Result<ListenDefinition, LowerError> {
     let payload_mapping = if l.payload_mapping.is_empty() {
         None
     } else {
@@ -1583,9 +1583,9 @@ pub(crate) fn lower_listen(l: &Listen) -> ListenDefinition {
     //   "EVENT" (no dot)     → source = None,     bare = EVENT  (local payload-only)
     let (bare_event, source) = split_listen_source(&l.event);
 
-    ListenDefinition {
-        event: bare_event,
-        triggers: l.triggers.clone(),
+    Ok(ListenDefinition {
+        event: non_empty_text("listen event", &bare_event)?,
+        triggers: opt_non_empty_text("listen `triggers`", l.triggers.as_deref())?,
         scope: None,
         description: l.description.clone(),
         synonyms: l.synonyms.clone(),
@@ -1596,7 +1596,7 @@ pub(crate) fn lower_listen(l: &Listen) -> ListenDefinition {
         source,
         event_id: None,
         triggers_id: None,
-    }
+    })
 }
 
 /// Split the parser's concatenated event string into (bare_event, source).
@@ -1613,7 +1613,7 @@ pub(crate) fn lower_tick(t: &Tick) -> Result<TickDefinition, LowerError> {
         TickInterval::At(at) => (None, Some(desugar_expr_match(at))),
     };
     Ok(TickDefinition {
-        name: t.name.clone(),
+        name: non_empty_text("tick name", &t.name)?,
         interval,
         at,
         guard: t.guard.as_ref().map(desugar_expr_match),

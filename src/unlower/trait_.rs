@@ -43,8 +43,13 @@ fn empty_trait(name: &str) -> Trait {
     }
 }
 
-fn sorted_pairs(map: &orbital_core_base::collections::IndexMap<String, String>) -> Vec<(String, String)> {
-    let mut v: Vec<_> = map.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+fn sorted_pairs(
+    map: &orbital_core_base::collections::IndexMap<
+        orbital_core_base::schema::NonEmptyText,
+        orbital_core_base::schema::NonEmptyText,
+    >,
+) -> Vec<(String, String)> {
+    let mut v: Vec<_> = map.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
     v.sort();
     v
 }
@@ -59,7 +64,7 @@ pub(super) fn cross_listen(l: &ListenDefinition) -> Listen {
     mapping.sort_by(|a, b| a.0.cmp(&b.0));
     Listen {
         event: join_event_address(&l.event, l.source.as_ref()),
-        triggers: l.triggers.clone(),
+        triggers: l.triggers.as_ref().map(|t| t.to_string()),
         guard: l.guard.clone(),
         key: l.key.clone(),
         payload_mapping: mapping,
@@ -210,7 +215,7 @@ fn tick_of(t: &TickDefinition) -> Result<Tick, UnlowerError> {
         (None, None) => return Err(UnlowerError::new(format!("tick '{}' has neither an interval nor an at", t.name))),
     };
     Ok(Tick {
-        name: t.name.clone(),
+        name: t.name.to_string(),
         interval,
         guard: t.guard.clone(),
         effects: t.effects.clone(),
@@ -243,31 +248,31 @@ fn declaration_order(td: &TraitDefinition) -> Result<(Vec<String>, Option<String
         .states
         .iter()
         .find(|s| s.is_initial == Some(true))
-        .map(|s| s.name.clone());
+        .map(|s| s.name.to_string());
     let mut group_index: HashMap<String, usize> = HashMap::new();
     for tr in &sm.transitions {
         let from = single_from(tr)?;
         let next = group_index.len();
         group_index.entry(from).or_insert(next);
     }
-    let rest: Vec<&String> = sm
+    let rest: Vec<String> = sm
         .states
         .iter()
-        .filter(|s| Some(&s.name) != initial.as_ref())
-        .map(|s| &s.name)
+        .map(|s| s.name.to_string())
+        .filter(|name| Some(name) != initial.as_ref())
         .collect();
     let mut order: Vec<String> = Vec::with_capacity(sm.states.len());
     let mut placed = initial.is_none();
     for name in rest {
         if !placed {
-            if let (Some(init), Some(&gi)) = (initial.as_ref(), group_index.get(name)) {
+            if let (Some(init), Some(&gi)) = (initial.as_ref(), group_index.get(&name)) {
                 if group_index.get(init).is_some_and(|&ii| ii < gi) {
                     order.push(init.clone());
                     placed = true;
                 }
             }
         }
-        order.push(name.clone());
+        order.push(name);
     }
     if let (false, Some(init)) = (placed, initial.as_ref()) {
         order.push(init.clone());
@@ -312,9 +317,9 @@ pub(super) fn trait_definition(
         .iter()
         .flatten()
         .map(|p| TraitTypeParam {
-            name: p.name.clone(),
-            kind: p.kind.clone(),
-            default: p.default.clone(),
+            name: p.name.to_string(),
+            kind: p.kind.to_string(),
+            default: p.default.as_ref().map(|d| d.to_string()),
         })
         .collect();
 
@@ -325,7 +330,7 @@ pub(super) fn trait_definition(
         let def = sm
             .states
             .iter()
-            .find(|s| &s.name == name)
+            .find(|s| s.name.as_str() == name.as_str())
             .ok_or_else(|| UnlowerError::new(format!("state `{name}` vanished")))?;
         let mut transitions = Vec::new();
         for i in state_transitions(td, name)? {

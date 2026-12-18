@@ -171,8 +171,8 @@ fn inline_entity(
 
 pub(super) fn use_decl(u: &UseDeclaration) -> Result<UseDecl, UnlowerError> {
     Ok(UseDecl {
-        alias: u.alias.clone(),
-        path: u.from.clone(),
+        alias: u.alias.to_string(),
+        path: u.from.to_string(),
         lazy: u.lazy == Some(true),
         config: config_fields(&u.config)?,
         span: Span::dummy(),
@@ -297,7 +297,7 @@ fn page(p: &PageRef) -> Result<Page, UnlowerError> {
         PageRef::Inline(d) => {
             let derived = crate::lower::page_name_from_path(&d.path);
             Ok(Page {
-                protocol: d.protocol.clone(),
+                protocol: d.protocol.as_ref().map(|p| p.to_string()),
                 address: d.address.clone(),
                 path: d.path.clone(),
                 type_annotation: None,

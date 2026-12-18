@@ -1664,7 +1664,7 @@ pub(crate) fn check_listens_integrity(orbitals: &[CoreOrbital]) -> Result<(), Lo
                 }
                 let resolved = trait_emits
                     .get(&(source_orbital.clone(), source_trait.clone()))
-                    .map(|events| events.contains(&listen.event))
+                    .map(|events| events.contains(listen.event.as_str()))
                     .unwrap_or(false);
                 if !resolved {
                     return Err(LowerError::ListenSourceUnresolved {
@@ -1672,7 +1672,7 @@ pub(crate) fn check_listens_integrity(orbitals: &[CoreOrbital]) -> Result<(), Lo
                         origin_trait: td.name.clone(),
                         source_orbital,
                         source_trait,
-                        event: listen.event.clone(),
+                        event: listen.event.to_string(),
                     });
                 }
             }
@@ -1848,7 +1848,7 @@ pub(crate) fn check_button_transitions(orbitals: &[CoreOrbital]) -> Result<(), L
                         }) => (o.clone(), trait_name.clone()),
                         Some(ListenSource::Any) | None => continue,
                     };
-                    entry.insert((source_orbital, source_trait, listen.event.clone()));
+                    entry.insert((source_orbital, source_trait, listen.event.to_string()));
                 }
             }
         }
@@ -2203,7 +2203,7 @@ pub(crate) fn type_call_site_message_keys(
             .uses
             .iter()
             .flatten()
-            .map(|u| (u.alias.clone(), crate::registry::behavior_key_from_path(&u.from).to_string()))
+            .map(|u| (u.alias.to_string(), crate::registry::behavior_key_from_path(&u.from).to_string()))
             .collect();
         for tref in &mut orbital.traits {
             let TraitReference::Reference { reference: Some(ref_str), config: Some(config), .. } = tref else {
@@ -2267,7 +2267,7 @@ pub(crate) fn check_behavior_contracts(
         if let Some(uses) = &orbital.uses {
             for u in uses {
                 alias_key.insert(
-                    u.alias.clone(),
+                    u.alias.to_string(),
                     crate::registry::behavior_key_from_path(&u.from).to_string(),
                 );
             }
@@ -2338,8 +2338,10 @@ pub(crate) fn check_behavior_contracts(
                             .requires
                             .iter()
                             .filter(|r| {
-                                let target =
-                                    field_remap.as_ref().and_then(|m| m.get(*r)).unwrap_or(*r);
+                                let target = field_remap
+                                    .as_ref()
+                                    .and_then(|m| m.get(r.as_str()))
+                                    .map_or(r.as_str(), |t| t.as_str());
                                 !fields.contains(target)
                             })
                             .cloned()

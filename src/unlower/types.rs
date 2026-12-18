@@ -443,9 +443,9 @@ fn payload_type_without_items(pf: &PayloadField) -> Result<TypeExpr, UnlowerErro
             ),
             None => parse_type_string("object")?,
         },
-        ("object", Some(_), Some(entity)) => TypeExpr::Named(entity.clone()),
+        ("object", Some(_), Some(entity)) => TypeExpr::Named(entity.to_string()),
         ("[object]", Some(_), Some(entity)) => {
-            TypeExpr::Array(Box::new(TypeExpr::Named(entity.clone())))
+            TypeExpr::Array(Box::new(TypeExpr::Named(entity.to_string())))
         }
         ("object", Some(props), None) => struct_or_alias(props)?,
         ("[object]", Some(props), None) => TypeExpr::Array(Box::new(struct_or_alias(props)?)),
@@ -781,7 +781,7 @@ fn collect_payload_hints(fields: &[PayloadField], out: &mut AliasShapes) {
         if let (Some(entity), Some(props)) = (&f.entity, &f.properties) {
             for p in props {
                 out.entity_field_types
-                    .entry((entity.clone(), p.name.clone()))
+                    .entry((entity.to_string(), p.name.clone()))
                     .or_insert_with(|| p.field_type.clone());
             }
         }

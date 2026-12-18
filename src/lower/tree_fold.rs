@@ -347,7 +347,7 @@ pub(crate) fn bake_tree_fold_definitions(
             .as_deref()
             .unwrap_or_default()
             .iter()
-            .map(|param| param.name.clone())
+            .map(|param| param.name.to_string())
             .collect::<Vec<_>>();
         if names.is_empty() {
             continue;

@@ -1770,17 +1770,26 @@ impl Parser {
                 Ok(TickInterval::Cron(s))
             }
             TokenKind::Integer(n) => {
+                let span = self.peek_span();
                 self.advance();
+                let mut ms = n as u64;
                 // May be followed by a duration suffix (`s`, `m`, `h`, `d`).
                 if let TokenKind::Identifier(raw_suf) = self.peek().clone() {
                     let suf = self.lang.canon_unit(&raw_suf).unwrap_or(raw_suf.as_str());
                     if matches!(suf, "s" | "m" | "h" | "d" | "ms") {
                         self.advance();
-                        let ms = duration_to_ms(n as u64, suf);
-                        return Ok(TickInterval::Millis(ms));
+                        ms = duration_to_ms(n as u64, suf);
                     }
                 }
-                Ok(TickInterval::Millis(n as u64))
+                if ms == 0 {
+                    return Err(ParseError::InvalidOptionValue {
+                        code: "ORB_L_OPTION_VALUE",
+                        key: "every".to_string(),
+                        message: "a tick interval must be greater than zero".to_string(),
+                        span,
+                    });
+                }
+                Ok(TickInterval::Millis(ms))
             }
             other => Err(ParseError::UnexpectedToken {
                 expected: "interval (number or string)".to_string(),

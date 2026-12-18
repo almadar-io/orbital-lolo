@@ -213,11 +213,11 @@ pub fn unlower(schema: &OrbitalSchema) -> Result<Program, UnlowerError> {
         description: schema.description.clone(),
         theme: schema.theme.as_ref().map(theme::theme_decl).transpose()?,
         themes: schema.themes.iter().flatten().map(theme::theme_decl).collect::<Result<_, _>>()?,
-        locales: schema.locales.clone().unwrap_or_default(),
+        locales: schema.locales.iter().flatten().map(|l| l.to_string()).collect(),
         format_locale: schema.format_locale.clone(),
         currency: schema.currency.clone(),
         sign_up: schema.sign_up,
-        store: schema.store.clone(),
+        store: schema.store.as_ref().map(|s| s.to_string()),
         egress: schema.egress.clone().unwrap_or_default(),
         inbound: schema.inbound.clone().unwrap_or_default(),
         hosts: schema.hosts.clone().unwrap_or_default(),
@@ -228,7 +228,7 @@ pub fn unlower(schema: &OrbitalSchema) -> Result<Program, UnlowerError> {
             .flatten()
             .map(|(unit, orbitals)| (unit.clone(), orbitals.clone()))
             .collect(),
-        public: schema.public_dir.clone(),
+        public: schema.public_dir.as_ref().map(|s| s.to_string()),
         site: schema.site.clone().unwrap_or_default(),
         legacy_lines: false,
         config: types::config_fields(&schema.config)?,

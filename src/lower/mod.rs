@@ -18,13 +18,29 @@ use orbital_core_base::schema::{
     EntityFieldContract, EntityRef, EventDefinition, EventScope, ExpectDeclaration,
     FieldDefinition, FieldType, InboundDeclaration, InboundVerification, ListenDefinition,
     ListenSource, MotionShapeTokens, MotionTokens, Orbital as CoreOrbital, OrbitalRefObject,
-    OrbitalSchema, PageDefinition, PageRef, PageRefObject, PayloadField,
+    NonEmptyText, OrbitalSchema, PageDefinition, PageRef, PageRefObject, PayloadField,
     Persistence as CorePersistence, RelationDefinition, SExpression, StateDefinition, StateMachine,
     StringOrArray, StringOrNumber, ThemeDefinition, ThemeRef, ThemeTokens, ThemeVariant,
     TickDefinition, TraitDefinition, TraitReference, TransitionDefinition,
     UseDeclaration,
 };
 use std::collections::{BTreeMap, HashMap, HashSet};
+
+/// A name or value the author wrote, refused when empty.
+pub(crate) fn non_empty_text(construct: &str, text: &str) -> Result<NonEmptyText, LowerError> {
+    NonEmptyText::new(text.to_string()).map_err(|_| LowerError::Coded {
+        code: "ORB_L_OPTION_VALUE",
+        message: format!("{construct} must not be empty"),
+    })
+}
+
+fn opt_non_empty_text(construct: &str, text: Option<&str>) -> Result<Option<NonEmptyText>, LowerError> {
+    text.map(|t| non_empty_text(construct, t)).transpose()
+}
+
+fn non_empty_list(construct: &str, items: &[String]) -> Result<Vec<NonEmptyText>, LowerError> {
+    items.iter().map(|t| non_empty_text(construct, t)).collect()
+}
 
 mod checks;
 mod config_knob_read;
@@ -419,10 +435,18 @@ fn lower_to_orb_names_only(
     let mut schema = OrbitalSchema {
         type_contract_version: Some(1),
         resolved: None,        types: orbital_types(&type_aliases, &file_entity_bodies),
-        store: ast.app.store.clone(),
+        store: opt_non_empty_text("app `store`", ast.app.store.as_deref())?,
         theme_definitions: None,
-        themes: (!ast.app.themes.is_empty()).then(|| ast.app.themes.iter().map(lower_theme_decl).collect()),
-        locales: (!ast.app.locales.is_empty()).then(|| ast.app.locales.clone()),
+        themes: if ast.app.themes.is_empty() {
+            None
+        } else {
+            Some(ast.app.themes.iter().map(lower_theme_decl).collect::<Result<Vec<_>, _>>()?)
+        },
+        locales: if ast.app.locales.is_empty() {
+            None
+        } else {
+            Some(non_empty_list("app `locales` entry", &ast.app.locales)?)
+        },
         format_locale: ast.app.format_locale.clone(),
         currency: ast.app.currency.clone(),
         sign_up: ast.app.sign_up,
@@ -430,7 +454,7 @@ fn lower_to_orb_names_only(
         egress: (!ast.app.egress.is_empty()).then(|| ast.app.egress.clone()),
         inbound: (!ast.app.inbound.is_empty()).then(|| ast.app.inbound.clone()),
         hosts: (!ast.app.hosts.is_empty()).then(|| ast.app.hosts.clone()),
-        public_dir: ast.app.public.clone(),
+        public_dir: opt_non_empty_text("app `public`", ast.app.public.as_deref())?,
         os_grants: (!ast.app.os_grants.is_empty()).then(|| ast.app.os_grants.clone()),
         deployment: (!ast.app.deployment.is_empty())
             .then(|| ast.app.deployment.iter().cloned().collect()),
@@ -446,7 +470,7 @@ fn lower_to_orb_names_only(
         },
         version: ast.app.version.clone(),
         description: ast.app.description.clone(),
-        theme: ast.app.theme.as_ref().map(lower_theme_decl),
+        theme: ast.app.theme.as_ref().map(lower_theme_decl).transpose()?,
         orbitals,
         metadata: None,
         ledger: None,
@@ -487,11 +511,11 @@ fn qualify_message_keys(mut schema: OrbitalSchema) -> Result<OrbitalSchema, Lowe
 
 /// `ThemeDecl` → `ThemeRef`: a quoted key stays a reference; an inline
 /// `theme { … }` block becomes the schema's `ThemeDefinition`.
-fn lower_theme_decl(decl: &ThemeDecl) -> ThemeRef {
-    match decl {
+fn lower_theme_decl(decl: &ThemeDecl) -> Result<ThemeRef, LowerError> {
+    Ok(match decl {
         ThemeDecl::Reference(key) => ThemeRef::Reference(key.clone()),
         ThemeDecl::Inline(inline) => ThemeRef::Inline(ThemeDefinition {
-            name: inline.name.clone(),
+            name: non_empty_text("theme name", &inline.name)?,
             display_name: inline.display_name.clone(),
             tokens: lower_theme_tokens(&inline.tokens),
             variants: if inline.variants.is_empty() {
@@ -506,7 +530,7 @@ fn lower_theme_decl(decl: &ThemeDecl) -> ThemeRef {
                 )
             },
         }),
-    }
+    })
 }
 
 fn theme_map(entries: &[(String, String)]) -> Option<orbital_core_base::schema::ThemeMap> {
@@ -1172,8 +1196,8 @@ pub(crate) fn merge_uses(
         .map(|u| {
             Ok(UseDeclaration {
                 lazy: u.lazy.then_some(true),
-                from: u.path.clone(),
-                alias: u.alias.clone(),
+                from: non_empty_text("`uses` path", &u.path)?,
+                alias: non_empty_text("`uses` alias", &u.alias)?,
                 // Override site, not a declaration — `@config.<key>`
                 // legitimately forwards the ENCLOSING orbital's own knob of
                 // the same name into the imported organism, so the
@@ -1352,7 +1376,7 @@ fn lower_orbital(
             listens: None,
             state_machine: StateMachine {
                 states: vec![StateDefinition {
-                    name: "init".to_string(),
+                    name: NonEmptyText::lit("init"),
                     is_initial: Some(true),
                     is_terminal: None,
                     description: None,
@@ -1421,7 +1445,7 @@ fn lower_orbital(
         uses,
         expects,
         spec: false,
-        theme: orb.theme.as_ref().map(lower_theme_decl),
+        theme: orb.theme.as_ref().map(lower_theme_decl).transpose()?,
         services: None,
         entity: EntityRef::Inline(entity_def),
         auxiliary_entities: if extra_entity_defs.is_empty() {

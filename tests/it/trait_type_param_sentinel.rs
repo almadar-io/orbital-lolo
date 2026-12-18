@@ -146,8 +146,8 @@ fn call_site_type_args_pairs_lower_onto_the_reference() {
     let args = type_args
         .as_ref()
         .expect("`:: v string r Booking` must lower to typeArgs pairs");
-    assert_eq!(args.get("v").map(String::as_str), Some("string"));
-    assert_eq!(args.get("r").map(String::as_str), Some("Booking"));
+    assert_eq!(args.get("v").map(|t| t.as_str()), Some("string"));
+    assert_eq!(args.get("r").map(|t| t.as_str()), Some("Booking"));
 }
 
 #[test]
