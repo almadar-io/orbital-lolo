@@ -119,3 +119,13 @@ fn a_tick_with_neither_interval_nor_at_fails_to_unlower() {
     let err = unlower(&broken).expect_err("a tick needs an interval or an at");
     assert!(err.to_string().contains("neither an interval nor an at"), "{err}");
 }
+
+#[test]
+fn a_quoted_interval_that_is_not_frame_a_duration_or_cron_is_refused_at_the_parse() {
+    let refused = parse_and_lower_str(&source("pulse every \"every 5\"\n        (set @entity.fired 1)"))
+        .expect_err("an unknown interval text is refused");
+    assert!(format!("{refused:?}").contains("every 5"), "{refused:?}");
+    for good in ["\"frame\"", "\"5s\"", "\"0 9 * * *\""] {
+        parse_and_lower_str(&source(&format!("pulse every {good}\n        (set @entity.fired 1)"))).expect(good);
+    }
+}

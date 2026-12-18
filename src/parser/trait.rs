@@ -1766,7 +1766,14 @@ impl Parser {
     pub(crate) fn parse_tick_interval(&mut self) -> Result<TickInterval, ParseError> {
         match self.peek().clone() {
             TokenKind::String(s) => {
+                let span = self.peek_span();
                 self.advance();
+                orbital_core_base::schema::check_tick_interval_text(&s).map_err(|message| ParseError::InvalidOptionValue {
+                    code: "ORB_L_OPTION_VALUE",
+                    key: "every".to_string(),
+                    message,
+                    span,
+                })?;
                 Ok(TickInterval::Cron(s))
             }
             TokenKind::Integer(n) => {
