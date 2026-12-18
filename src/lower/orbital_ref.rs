@@ -207,7 +207,7 @@ pub(crate) fn lower_orbital_reference(
         if orb.trait_overrides.is_empty() {
             None
         } else {
-            let mut map = IndexMap::new();
+            let mut map = IndexMap::default();
             for t in &orb.trait_overrides {
                 if let Some(word) = t.retired_words.first() {
                     return Err(

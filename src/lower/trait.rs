@@ -302,7 +302,7 @@ pub(crate) fn lower_call_site_overrides(
     let config = if ref_data.config.is_empty() {
         None
     } else {
-        let mut map: IndexMap<String, SchemaConfigField> = IndexMap::new();
+        let mut map: IndexMap<String, SchemaConfigField> = IndexMap::default();
         for cf in &ref_data.config {
             // NOTE: unlike the atom-level declared-config guard below (a knob
             // defaulting to its own value IS self-referential), a call-site
@@ -471,7 +471,7 @@ pub(crate) fn lower_trait_reference(
                     args: flat,
                 });
             }
-            let mut map: IndexMap<NonEmptyText, NonEmptyText> = IndexMap::new();
+            let mut map: IndexMap<NonEmptyText, NonEmptyText> = IndexMap::default();
             for pair in flat.chunks(2) {
                 map.insert(
                     non_empty_text("trait type argument name", &pair[0])?,

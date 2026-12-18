@@ -402,7 +402,7 @@ pub(crate) fn lower_config_fields_to_map(
     if fields.is_empty() {
         return Ok(None);
     }
-    let mut map: orbital_core_base::collections::IndexMap<String, SchemaConfigField> = orbital_core_base::collections::IndexMap::new();
+    let mut map: orbital_core_base::collections::IndexMap<String, SchemaConfigField> = orbital_core_base::collections::IndexMap::default();
     for cf in fields {
         if check_self_reference {
             if let Some(SExpression::String(s)) = &cf.default {

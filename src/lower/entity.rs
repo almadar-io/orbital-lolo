@@ -721,7 +721,7 @@ pub(crate) fn lower_type_expr(
             )
         }
         TypeExpr::Object(fields) | TypeExpr::OpenObject { fields, .. } => {
-            let mut props = orbital_core_base::collections::IndexMap::new();
+            let mut props = orbital_core_base::collections::IndexMap::default();
             for (k, v, req) in fields {
                 let (ft, values, items, properties, relation) =
                     lower_type_expr(v, aliases, entity_names, params)?;
@@ -1062,7 +1062,7 @@ mod tests {
             from_json_value(&serde_json::json!({ "type": "object" })).expect("object");
         order.field_type = oft;
         order.relation = orel.map(Box::new);
-        page.substitute_type_vars(&orbital_core_base::collections::IndexMap::from([("t".to_string(), order)]));
+        page.substitute_type_vars(&<orbital_core_base::collections::IndexMap<_, _>>::from_iter([("t".to_string(), order)]));
         let elem = page.properties.as_ref().expect("members")["items"]
             .items
             .clone()
