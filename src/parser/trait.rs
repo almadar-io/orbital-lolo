@@ -758,11 +758,9 @@ impl Parser {
         }
         self.advance();
         let target = self.expect_ident()?;
-        let hot = if matches!(self.peek(), TokenKind::LBracket) {
-            self.parse_transition_tags()?
-        } else {
-            false
-        };
+        if matches!(self.peek(), TokenKind::LBracket) {
+            self.parse_transition_tags()?;
+        }
         // Optional `when (sexpr)`.
         let mut guard = None;
         let mut guard_spans = Vec::new();
@@ -799,7 +797,6 @@ impl Parser {
                 guard_spans: Vec::new(),
                 effect_spans: Vec::new(),
                 term_match: Some(term_match),
-                hot,
             });
         }
         // Optional newline before effects.
@@ -835,7 +832,6 @@ impl Parser {
             guard_spans,
             effect_spans,
             term_match: None,
-            hot,
         })
     }
 
@@ -1656,10 +1652,10 @@ impl Parser {
                         break;
                     }
                 }
-                let (background, visible, hot) = if matches!(self.peek(), TokenKind::LBracket) {
+                let (background, visible) = if matches!(self.peek(), TokenKind::LBracket) {
                     self.parse_tick_tags()?
                 } else {
-                    (false, false, false)
+                    (false, false)
                 };
                 if matches!(self.peek(), TokenKind::Newline) {
                     self.advance();
@@ -1700,7 +1696,6 @@ impl Parser {
                     applies_to,
                     background,
                     visible,
-                    hot,
                     span,
                     guard_spans,
                     effect_spans,
@@ -1712,34 +1707,29 @@ impl Parser {
         Ok(out)
     }
 
-    /// `[background]` / `[visible]` / `[hot]` after a tick's interval; any other tag is rejected.
-    fn parse_tick_tags(&mut self) -> Result<(bool, bool, bool), ParseError> {
+    /// `[background]` / `[visible]` after a tick's interval; any other tag is rejected.
+    fn parse_tick_tags(&mut self) -> Result<(bool, bool), ParseError> {
         let open_span = self.peek_span();
-        let (mut background, mut visible, mut hot) = (false, false, false);
+        let (mut background, mut visible) = (false, false);
         for (tag, span) in self.parse_line_tags()? {
             match tag.as_str() {
                 "background" => background = true,
                 "visible" => visible = true,
-                "hot" => hot = true,
                 _ => return Err(ParseError::InvalidTickTag { value: tag, span }),
             }
         }
         if background && visible {
             return Err(ParseError::ConflictingTickTags { span: open_span });
         }
-        Ok((background, visible, hot))
+        Ok((background, visible))
     }
 
-    /// `[hot]` after a transition's target; any other tag is rejected.
-    fn parse_transition_tags(&mut self) -> Result<bool, ParseError> {
-        let mut hot = false;
-        for (tag, span) in self.parse_line_tags()? {
-            match tag.as_str() {
-                "hot" => hot = true,
-                _ => return Err(ParseError::InvalidTransitionTag { value: tag, span }),
-            }
+    /// A transition line takes no tags; the first one is rejected.
+    fn parse_transition_tags(&mut self) -> Result<(), ParseError> {
+        match self.parse_line_tags()?.into_iter().next() {
+            Some((value, span)) => Err(ParseError::InvalidTransitionTag { value, span }),
+            None => Ok(()),
         }
-        Ok(hot)
     }
 
     /// A bracketed, comma-separated tag list on a tick or transition line, each tag in its canonical spelling.

@@ -2631,9 +2631,6 @@ impl Formatter {
         self.output.push_str(&tr.event);
         self.output.push_str(" -> ");
         self.output.push_str(&tr.target);
-        if tr.hot {
-            self.output.push_str(" [hot]");
-        }
         if let Some(guard) = &tr.guard {
             self.output.push_str(" when ");
             self.fmt_sexpr(guard);
@@ -2837,7 +2834,6 @@ impl Formatter {
         let tags: Vec<&str> = [
             (tick.background, "background"),
             (tick.visible, "visible"),
-            (tick.hot, "hot"),
         ]
         .into_iter()
         .filter_map(|(on, tag)| on.then_some(tag))

@@ -45,7 +45,6 @@ pub(crate) fn expand_term_match(tr: &Transition) -> Vec<Transition> {
                 guard_spans: Vec::new(),
                 effect_spans: arm.effect_spans.clone(),
                 term_match: None,
-                hot: tr.hot,
             }
         })
         .collect()
@@ -609,7 +608,6 @@ pub(crate) fn lower_trait(
                     ensures: (!tr.ensures.is_empty())
                         .then(|| tr.ensures.iter().map(desugar_expr_match).collect()),
                     await_render: None,
-                    hot: tr.hot,
                 });
             }
         }
@@ -641,7 +639,6 @@ pub(crate) fn lower_trait(
                     effects: None,
                     ensures: None,
                     await_render: None,
-                    hot: false,
                 });
             }
         }
@@ -1075,7 +1072,6 @@ pub(crate) fn lower_trait(
             // Where the trait runs: a server trait's timeout runs on the server, a `[client]` one in the client.
             background: matches!(t.dispatch, None | Some(TraitDispatch::Server)),
             while_visible: false,
-            hot: false,
             after_entry_ms: Some(ms),
         }))
         .collect::<Result<Vec<_>, LowerError>>()?;
