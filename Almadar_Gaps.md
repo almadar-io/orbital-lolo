@@ -7,7 +7,12 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
 - **Codes:** new gaps use this repo's prefix `G-ORBITAL-LOLO-`. Take the "Next code" below, then bump it in the same edit. Codes are never reused or renamed.
 - **Close by deleting.** Remove the entry in the same commit as the fix.
 
-Next code: `G-ORBITAL-LOLO-010`
+Next code: `G-ORBITAL-LOLO-011`
+
+- **G-ORBITAL-LOLO-010** [mechanical] — A record type that declares the same field twice is accepted silently: `riya-level-plain.lolo` had `size : number` on two consecutive lines of its `RiyaPlainFx` type after an agent edit (2026-12-20, erlang), and `orb-erlang validate` answered exit 0 with no finding. A duplicate name in a type is always a mistake and can hide a conflicting second declaration (`size : number` vs `size : string`). orbital-lolo (lowering of `type` / entity field lists). Reproduce: add a second `size : number` line to that type and validate. Prevention rung: (1) the `.lolo` type system (lowering refuses a duplicate field name in a record, entity or payload type).
+  Severity: low. Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: yes (type system).
 
 - **G-ORBITAL-LOLO-009** [mechanical] — Unlowering drops a field's nullability: `unlower_round_trip::corpus_io_behaviors_sample` and `corpus_unlower_of_lower_is_equivalent_over_every_file` fail on main (2026-12-15) on `packages/almadar-behaviors/behaviors/lolo/trait-wars/atoms/trait-wars-play.lolo`: `IR differs at /orbitals/0/auxiliaryEntities/0/fields/2/nullable: before=true after=false` (.lolo → IR → .lolo → IR loses the field's `?`). Seen while testing the `[hot]` tag, which does not touch entity fields; the file was last changed 2026-12-14. Reproduce: `cargo test -p orbital-lolo --test it corpus_io_behaviors_sample`. Prevention: the round-trip test itself (rung 3, already catching it).
   Severity: medium. Root cause: one-off.
