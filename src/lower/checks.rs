@@ -1799,7 +1799,11 @@ pub(crate) fn check_button_transitions(orbitals: &[CoreOrbital]) -> Result<(), L
                 TraitReference::Inline(td) => {
                     embeds.insert(
                         (orbital.name.clone(), td.name.clone()),
-                        orbital_core_base::schema::trait_embed_children(td),
+                        orbital_core_base::schema::TraitUse::of(td)
+                            .trait_refs
+                            .into_iter()
+                            .filter(|child| *child != td.name)
+                            .collect(),
                     );
                     let entry = trait_transitions
                         .entry((orbital.name.clone(), td.name.clone()))
