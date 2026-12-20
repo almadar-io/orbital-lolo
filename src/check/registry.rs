@@ -231,9 +231,44 @@ struct LiveCache {
     entries: HashMap<LiveKey, LiveEntry>,
     failures: HashMap<LiveKey, LiveFailure>,
     recent: std::collections::VecDeque<LiveKey>,
+    /// Files being lowered right now and the thread lowering each: another asker waits for it (`lowered_signal`).
+    in_flight: HashMap<LiveKey, std::thread::ThreadId>,
+    /// The file each parked thread waits for, so a wait that would close a cycle across threads is refused.
+    waiting: HashMap<std::thread::ThreadId, LiveKey>,
+}
+
+fn lowered_signal() -> &'static std::sync::Condvar {
+    static SIGNAL: OnceLock<std::sync::Condvar> = OnceLock::new();
+    SIGNAL.get_or_init(std::sync::Condvar::new)
+}
+
+/// Marks a file as being lowered by this thread; dropping it (also on unwind) wakes everyone waiting for it.
+struct InFlight(LiveKey);
+
+impl Drop for InFlight {
+    fn drop(&mut self) {
+        live_cache().lock().unwrap_or_else(|e| e.into_inner()).in_flight.remove(&self.0);
+        lowered_signal().notify_all();
+    }
 }
 
 impl LiveCache {
+    /// True when waiting for `key` would wait, through other parked threads, on a file this thread is lowering.
+    fn wait_closes_a_cycle(&self, key: &LiveKey, me: std::thread::ThreadId) -> bool {
+        let mut at = key;
+        for _ in 0..=self.waiting.len() {
+            let Some(owner) = self.in_flight.get(at) else { return false };
+            if *owner == me {
+                return true;
+            }
+            match self.waiting.get(owner) {
+                Some(next) => at = next,
+                None => return false,
+            }
+        }
+        true
+    }
+
     fn touch(&mut self, key: &LiveKey) {
         self.recent.retain(|k| k != key);
         self.recent.push_back(key.clone());
@@ -318,7 +353,7 @@ fn live_lowering(path: &Path, packages: &[BehaviorPackage], want_program: bool) 
     let source = orbital_core_base::read_set::read_to_string(path)
         .map_err(|e| crate::LoloError::Io { path: label.clone(), message: e.to_string() })?;
     let hash: [u8; 32] = Sha256::digest(source.as_bytes()).into();
-    {
+    let _in_flight = {
         let mut cache = live_cache().lock().expect("live lowering cache poisoned");
         let hit = cache.entries.get(&key).filter(|e| e.hash == hash && e.reads.is_current()).map(|e| (e.schema.clone(), Arc::clone(&e.behavior), e.reads.clone()));
         if let Some((schema, behavior, reads)) = hit {
@@ -335,7 +370,24 @@ fn live_lowering(path: &Path, packages: &[BehaviorPackage], want_program: bool) 
             reads.replay();
             return Ok(LiveLowering::Failed(error));
         }
-    }
+        let me = std::thread::current().id();
+        match cache.in_flight.get(&key).copied() {
+            Some(owner) if owner != me && !cache.wait_closes_a_cycle(&key, me) => {
+                cache.waiting.insert(me, key.clone());
+                let mut cache = lowered_signal()
+                    .wait_while(cache, |c| c.in_flight.get(&key).is_some_and(|owner| *owner != me))
+                    .unwrap_or_else(|e| e.into_inner());
+                cache.waiting.remove(&me);
+                drop(cache);
+                return live_lowering(path, packages, want_program);
+            }
+            Some(_) => None,
+            None => {
+                cache.in_flight.insert(key.clone(), me);
+                Some(InFlight(key.clone()))
+            }
+        }
+    };
     if !LOWERING.with(|l| l.borrow_mut().insert(path.to_path_buf())) {
         return Ok(LiveLowering::Cycle);
     }
@@ -1061,6 +1113,55 @@ mod tests {
         std::fs::copy(&fixed, &broken).expect("fix");
         assert!(live_contract(&broken, &std).is_some(), "once it changes it lowers again");
         assert_eq!(lowering_attempts(&broken), 2);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_file_lowering_in_flight_is_waited_for_not_lowered_again() {
+        let dir = std::env::temp_dir().join(format!("orb-live-inflight-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("dir");
+        let std = minimal_std(&dir);
+        let path = tiny(&dir, "inflight");
+        let start = std::sync::Barrier::new(8);
+        let answers: Vec<bool> = std::thread::scope(|scope| {
+            let askers: Vec<_> = (0..8)
+                .map(|_| {
+                    scope.spawn(|| {
+                        start.wait();
+                        matches!(live_lowering(&path, &std, true), Ok(LiveLowering::Lowered(Some(_), _)))
+                    })
+                })
+                .collect();
+            askers.into_iter().map(|a| a.join().expect("asker")).collect()
+        });
+        assert!(answers.iter().all(|lowered| *lowered), "every asker gets the program");
+        assert_eq!(lowering_attempts(&path), 1, "one lowering, however many asked at once");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_file_that_fails_to_lower_reports_its_error_to_every_asker() {
+        let dir = std::env::temp_dir().join(format!("orb-live-inflight-failed-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("dir");
+        let std = minimal_std(&dir);
+        let broken = dir.join("broken-inflight.lolo");
+        std::fs::write(&broken, "app broken [\n  version: \"1.0.0\",\n]\n\norbital O {\n  trait T -> (((\n}\n").expect("write");
+        let start = std::sync::Barrier::new(8);
+        let answers: Vec<bool> = std::thread::scope(|scope| {
+            let askers: Vec<_> = (0..8)
+                .map(|_| {
+                    scope.spawn(|| {
+                        start.wait();
+                        lower_live_file(&broken, &std).is_err()
+                    })
+                })
+                .collect();
+            askers.into_iter().map(|a| a.join().expect("asker")).collect()
+        });
+        assert!(answers.iter().all(|failed| *failed), "every asker is told it did not lower");
+        assert_eq!(lowering_attempts(&broken), 1, "lowered once");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
