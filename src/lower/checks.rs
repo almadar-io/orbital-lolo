@@ -56,8 +56,7 @@ pub(crate) fn check_entity_fields_have_setters(
     if entity_shared {
         return Ok(());
     }
-    let mut referenced_fields: HashMap<String, String> = HashMap::new();
-    let mut set_fields: HashSet<String> = HashSet::new();
+    let mut uses = orbital_core_base::schema::TraitUse::empty();
 
     for state in &t.states {
         for tr in &state.transitions {
@@ -67,26 +66,24 @@ pub(crate) fn check_entity_fields_have_setters(
             for tr in expand_term_match(tr) {
                 let event = tr.event.as_str();
                 if let Some(guard) = &tr.guard {
-                    guard.collect_entity_field_refs(&mut referenced_fields, &mut set_fields, event);
+                    uses.visit(guard, event);
                 }
                 for effect in &tr.effects {
-                    effect.collect_entity_field_refs(
-                        &mut referenced_fields,
-                        &mut set_fields,
-                        event,
-                    );
+                    uses.visit(effect, event);
                 }
             }
         }
     }
     for tick in &t.ticks {
         if let Some(guard) = &tick.guard {
-            guard.collect_entity_field_refs(&mut referenced_fields, &mut set_fields, "TICK");
+            uses.visit(guard, "TICK");
         }
         for effect in &tick.effects {
-            effect.collect_entity_field_refs(&mut referenced_fields, &mut set_fields, "TICK");
+            uses.visit(effect, "TICK");
         }
     }
+
+    let orbital_core_base::schema::TraitUse { entity_reads: referenced_fields, entity_sets: set_fields, .. } = uses;
 
     // Sort referenced fields for deterministic error ordering (BTreeMap-like).
     let mut entries: Vec<(&String, &String)> = referenced_fields.iter().collect();
@@ -138,7 +135,7 @@ fn node_at<'a>(expr: &'a SExpression, trail: &str) -> Option<&'a SExpression> {
     Some(node)
 }
 
-/// `@entity.<field>…` read of `field` (same field parse as `collect_entity_field_refs`).
+/// `@entity.<field>…` read of `field` (same field parse as `TraitUse::visit`).
 fn reads_field(node: &SExpression, field: &str) -> bool {
     let SExpression::String(s) = node else {
         return false;

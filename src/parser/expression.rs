@@ -271,7 +271,7 @@ impl Parser {
     /// Encodes the result as an ordinary `["match", scrutinee, [pattern,
     /// value], …]` `SExpression::Array` — reusing the exact grammar shape
     /// every other sexpr call already has — so every existing generic tree
-    /// walker (the set/emit/button-action checks, `collect_entity_field_refs`,
+    /// walker (the set/emit/button-action checks, `TraitUse::visit`,
     /// the formatter) recurses through a match's scrutinee and arm values
     /// unchanged; only the dedicated desugar (`lower::desugar_expr_match`)
     /// and check (`lower::checks::check_expr_match_types`) know the shape

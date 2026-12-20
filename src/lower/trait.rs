@@ -1196,7 +1196,7 @@ pub(crate) fn lower_trait(
 }
 
 /// Infer the `@rebindable` binding's field contract from the trait's own
-/// `@entity.<field>` usage. Reuses `collect_entity_field_refs` (the single
+/// `@entity.<field>` usage. Reuses `TraitUse::visit` (the single
 /// SExpr walker — no second walker) across all transitions/guards/ticks:
 /// reads become `requires`, `(set @entity.X ...)` writes become `provides`.
 /// `id`/`createdAt`/`updatedAt` are already excluded from reads by the
@@ -1254,33 +1254,29 @@ pub(crate) fn infer_entity_contract(
     t: &Trait,
     intrinsic_fields: &HashSet<String>,
 ) -> EntityFieldContract {
-    let mut referenced_fields: HashMap<String, String> = HashMap::new();
-    let mut set_fields: HashSet<String> = HashSet::new();
+    let mut uses = orbital_core_base::schema::TraitUse::empty();
     for state in &t.states {
         for tr in &state.transitions {
             for tr in expand_term_match(tr) {
                 let event = tr.event.as_str();
                 if let Some(guard) = &tr.guard {
-                    guard.collect_entity_field_refs(&mut referenced_fields, &mut set_fields, event);
+                    uses.visit(guard, event);
                 }
                 for effect in &tr.effects {
-                    effect.collect_entity_field_refs(
-                        &mut referenced_fields,
-                        &mut set_fields,
-                        event,
-                    );
+                    uses.visit(effect, event);
                 }
             }
         }
     }
     for tick in &t.ticks {
         if let Some(guard) = &tick.guard {
-            guard.collect_entity_field_refs(&mut referenced_fields, &mut set_fields, "TICK");
+            uses.visit(guard, "TICK");
         }
         for effect in &tick.effects {
-            effect.collect_entity_field_refs(&mut referenced_fields, &mut set_fields, "TICK");
+            uses.visit(effect, "TICK");
         }
     }
+    let orbital_core_base::schema::TraitUse { entity_reads: referenced_fields, entity_sets: set_fields, .. } = uses;
     // The walker records a `(set @entity.X ...)` target in BOTH set_fields
     // (it's a write) and referenced_fields (it recurses into arr[1], the
     // `@entity.X` literal). Subtract the writes so `requires` is PURE reads
