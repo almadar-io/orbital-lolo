@@ -224,6 +224,7 @@ pub(crate) fn lower_orbital_reference(
                 };
                 let lowered = super::r#trait::lower_call_site_overrides(
                     &ref_data,
+                    "trait override",
                     &t.body.listens,
                     aliases,
                     entity_names,
@@ -233,8 +234,8 @@ pub(crate) fn lower_orbital_reference(
                     orbital_core_base::schema::OrbitalRefTraitOverride(TraitBinding {
                         linked_entity: t.linked_entity.clone(),
                         config: lowered.config,
-                        events: super::r#trait::non_empty_map("trait override `events` entry", lowered.events)?,
-                        fields: super::r#trait::non_empty_map("trait override `fields` entry", lowered.fields)?,
+                        events: lowered.events,
+                        fields: lowered.fields,
                         listens: lowered.listens,
                         emits_scope: lowered.emits_scope,
                         dispatch: t.dispatch.map(super::r#trait::lower_dispatch),

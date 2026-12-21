@@ -243,20 +243,13 @@ pub(super) fn non_empty_map(
 /// The lowered override surface of one trait-reference body (`events fields config
 /// listens emitsScope`) — shared by `trait X = A.traits.Y { … }` and an orbital import's
 /// `traits { Y { … } }` entries.
-pub(crate) struct CallSiteOverrides {
-    pub events: Option<IndexMap<String, String>>,
-    pub listens: Option<Vec<ListenDefinition>>,
-    pub emits_scope: Option<EventScope>,
-    pub config: Option<IndexMap<String, SchemaConfigField>>,
-    pub fields: Option<IndexMap<String, String>>,
-}
-
 pub(crate) fn lower_call_site_overrides(
     ref_data: &TraitRefData,
+    construct: &str,
     listens: &[Listen],
     aliases: &BTreeMap<String, TypeAliasResolved>,
     entity_names: &HashSet<String>,
-) -> Result<CallSiteOverrides, LowerError> {
+) -> Result<TraitBinding, LowerError> {
     let events = if ref_data.events.is_empty() {
         None
     } else {
@@ -398,12 +391,13 @@ pub(crate) fn lower_call_site_overrides(
         )
     };
 
-    Ok(CallSiteOverrides {
-        events,
+    Ok(TraitBinding {
+        events: non_empty_map(&format!("{construct} `events` entry"), events)?,
         listens,
         emits_scope,
         config,
-        fields,
+        fields: non_empty_map(&format!("{construct} `fields` entry"), fields)?,
+        ..Default::default()
     })
 }
 
@@ -481,15 +475,7 @@ pub(crate) fn lower_trait_reference(
         }
         _ => None,
     };
-    let CallSiteOverrides {
-        events,
-        listens,
-        emits_scope,
-        config,
-        fields,
-    } = lower_call_site_overrides(ref_data, &t.listens, aliases, entity_names)?;
-    let events = non_empty_map("trait reference `events` entry", events)?;
-    let fields = non_empty_map("trait reference `fields` entry", fields)?;
+    let overrides = lower_call_site_overrides(ref_data, "trait reference", &t.listens, aliases, entity_names)?;
 
     Ok(TraitReference::Reference {
         reference: Some(ref_data.reference.clone()),
@@ -503,11 +489,11 @@ pub(crate) fn lower_trait_reference(
                     .unwrap_or_else(|| t.name.clone()),
             ),
             linked_entity: t.linked_entity.clone(),
-            config,
-            events,
-            fields,
-            listens,
-            emits_scope,
+            config: overrides.config,
+            events: overrides.events,
+            fields: overrides.fields,
+            listens: overrides.listens,
+            emits_scope: overrides.emits_scope,
             type_args,
             ..Default::default()
         },
