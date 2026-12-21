@@ -2208,6 +2208,7 @@ fn check_one_emit_literal(
 pub(crate) fn type_call_site_message_keys(
     orbitals: &mut [CoreOrbital],
     contracts: &crate::registry::LoloContracts,
+    reads: &orbital_core_base::read_set::ReadRecorder,
 ) {
     for orbital in orbitals {
         let alias_key: HashMap<String, String> = orbital
@@ -2224,7 +2225,7 @@ pub(crate) fn type_call_site_message_keys(
             let [alias, "traits", member] = parts.as_slice() else {
                 continue;
             };
-            let Some(beh) = alias_key.get(*alias).and_then(|key| contracts.get_behavior(key).ok().flatten()) else {
+            let Some(beh) = alias_key.get(*alias).and_then(|key| contracts.get_behavior(key, reads).ok().flatten()) else {
                 continue;
             };
             let Some(tc) = beh.trait_contract(member) else {
@@ -2239,7 +2240,7 @@ pub(crate) fn type_call_site_message_keys(
         let [alias, "orbitals", _] = parts.as_slice() else {
             continue;
         };
-        let Some(beh) = alias_key.get(*alias).and_then(|key| contracts.get_behavior(key).ok().flatten()) else {
+        let Some(beh) = alias_key.get(*alias).and_then(|key| contracts.get_behavior(key, reads).ok().flatten()) else {
             continue;
         };
         for (upstream, over) in import.traits.iter_mut().flatten() {
@@ -2271,6 +2272,7 @@ fn type_message_key_knobs(
 pub(crate) fn check_behavior_contracts(
     orbitals: &[CoreOrbital],
     contracts: &crate::registry::LoloContracts,
+    reads: &orbital_core_base::read_set::ReadRecorder,
 ) -> Result<(), LowerError> {
     for orbital in orbitals {
         // alias (`Modal`) → behavior key (`std-modal`), from the `uses` table.
@@ -2325,7 +2327,7 @@ pub(crate) fn check_behavior_contracts(
             let Some(key) = alias_key.get(alias) else {
                 continue;
             };
-            let beh = match contracts.get_behavior(key) {
+            let beh = match contracts.get_behavior(key, reads) {
                 Ok(Some(beh)) => beh,
                 Ok(None) => continue, // local/unknown import — not loaded; skip.
                 Err(e) => return Err(contract_error(e)),
@@ -2341,7 +2343,7 @@ pub(crate) fn check_behavior_contracts(
                             member: member.to_string(),
                             behavior: key.clone(),
                             declares,
-                            declared_by: contracts.trait_declarers(member).map_err(contract_error)?,
+                            declared_by: contracts.trait_declarers(member, reads).map_err(contract_error)?,
                         });
                     };
                     // 3.3 row-constraints (inline-entity targets only).
@@ -2443,7 +2445,7 @@ pub(crate) fn check_behavior_contracts(
                 let (alias, kind, member) = (parts[0], parts[1], parts[2]);
                 if kind == "orbitals" {
                     if let Some(key) = alias_key.get(alias) {
-                        let beh = match contracts.get_behavior(key) {
+                        let beh = match contracts.get_behavior(key, reads) {
                             Ok(Some(beh)) => Some(beh),
                             Ok(None) => None,
                             Err(e) => return Err(contract_error(e)),

@@ -16,6 +16,7 @@
 //! backstop; this surfaces the error at the call site instead.
 
 use orbital_core_base::behavior_packages::{BehaviorPackage, RegistrySource};
+use orbital_core_base::read_set::ReadRecorder;
 use serde::Deserialize;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
@@ -161,9 +162,9 @@ impl LiveSlice {
         Self { root }
     }
 
-    fn index(&self) -> Result<Arc<HashMap<String, PathBuf>>, ContractError> {
+    fn index(&self, reads: &ReadRecorder) -> Result<Arc<HashMap<String, PathBuf>>, ContractError> {
         use orbital_core_base::behavior_packages::DiscoverError;
-        orbital_core_base::behavior_packages::indexed_registry(&RegistrySource::Live(self.root.clone())).map_err(|e| match e {
+        orbital_core_base::behavior_packages::indexed_registry(&RegistrySource::Live(self.root.clone()), reads).map_err(|e| match e {
             DiscoverError::DuplicateBehaviorName { name, path_a, path_b } => ContractError::Ambiguous(Ambiguity {
                 name,
                 package_a: path_a.display().to_string(),
@@ -173,12 +174,12 @@ impl LiveSlice {
         })
     }
 
-    fn file(&self, key: &str) -> Result<Option<PathBuf>, ContractError> {
-        Ok(self.index()?.get(key).cloned())
+    fn file(&self, key: &str, reads: &ReadRecorder) -> Result<Option<PathBuf>, ContractError> {
+        Ok(self.index(reads)?.get(key).cloned())
     }
 
-    fn keys(&self) -> Result<Vec<String>, ContractError> {
-        Ok(self.index()?.keys().cloned().collect())
+    fn keys(&self, reads: &ReadRecorder) -> Result<Vec<String>, ContractError> {
+        Ok(self.index(reads)?.keys().cloned().collect())
     }
 }
 
@@ -312,7 +313,7 @@ fn kept_programs() -> usize {
 /// the behavior read the same lowering, keyed by path, content hash and package set, so a file is lowered once
 /// whichever asks first and again only when it, or a file its lowering read, changes, or when its program was pushed
 /// out of the [`LOWERED_PROGRAMS_KEPT`] most recent and `want_program` asks for it again.
-fn live_lowering(path: &Path, packages: &[BehaviorPackage], want_program: bool) -> Result<LiveLowering, crate::LoloError> {
+fn live_lowering(path: &Path, packages: &[BehaviorPackage], want_program: bool, recorder: &ReadRecorder) -> Result<LiveLowering, crate::LoloError> {
     thread_local! {
         static LOWERING: std::cell::RefCell<std::collections::HashSet<PathBuf>> = Default::default();
     }
@@ -323,11 +324,11 @@ fn live_lowering(path: &Path, packages: &[BehaviorPackage], want_program: bool) 
     );
     if orbital_core_base::read_set::is_immutable(path) {
         let mut cache = live_cache().lock().expect("live lowering cache poisoned");
-        let hit = cache.entries.get(&key).filter(|e| e.reads.is_current()).map(|e| (e.schema.clone(), Arc::clone(&e.behavior), e.reads.clone()));
+        let hit = cache.entries.get(&key).filter(|e| recorder.is_current(&e.reads)).map(|e| (e.schema.clone(), Arc::clone(&e.behavior), e.reads.clone()));
         if let Some((schema, behavior, reads)) = hit {
             if !want_program || schema.is_some() {
-                orbital_core_base::read_set::note(path);
-                reads.replay();
+                recorder.note(path);
+                recorder.replay(&reads);
                 if schema.is_some() {
                     cache.touch(&key);
                 }
@@ -338,11 +339,11 @@ fn live_lowering(path: &Path, packages: &[BehaviorPackage], want_program: bool) 
     let stamp = orbital_core_base::read_set::stamp(path);
     if stamp.is_some() {
         let mut cache = live_cache().lock().expect("live lowering cache poisoned");
-        let hit = cache.entries.get(&key).filter(|e| e.stamp == stamp && e.reads.is_current()).map(|e| (e.schema.clone(), Arc::clone(&e.behavior), e.reads.clone()));
+        let hit = cache.entries.get(&key).filter(|e| e.stamp == stamp && recorder.is_current(&e.reads)).map(|e| (e.schema.clone(), Arc::clone(&e.behavior), e.reads.clone()));
         if let Some((schema, behavior, reads)) = hit {
             if !want_program || schema.is_some() {
-                orbital_core_base::read_set::note(path);
-                reads.replay();
+                recorder.note(path);
+                recorder.replay(&reads);
                 if schema.is_some() {
                     cache.touch(&key);
                 }
@@ -350,24 +351,24 @@ fn live_lowering(path: &Path, packages: &[BehaviorPackage], want_program: bool) 
             }
         }
     }
-    let source = orbital_core_base::read_set::read_to_string(path)
+    let source = recorder.read_to_string(path)
         .map_err(|e| crate::LoloError::Io { path: label.clone(), message: e.to_string() })?;
     let hash: [u8; 32] = Sha256::digest(source.as_bytes()).into();
     let _in_flight = {
         let mut cache = live_cache().lock().expect("live lowering cache poisoned");
-        let hit = cache.entries.get(&key).filter(|e| e.hash == hash && e.reads.is_current()).map(|e| (e.schema.clone(), Arc::clone(&e.behavior), e.reads.clone()));
+        let hit = cache.entries.get(&key).filter(|e| e.hash == hash && recorder.is_current(&e.reads)).map(|e| (e.schema.clone(), Arc::clone(&e.behavior), e.reads.clone()));
         if let Some((schema, behavior, reads)) = hit {
             if !want_program || schema.is_some() {
-                reads.replay();
+                recorder.replay(&reads);
                 if schema.is_some() {
                     cache.touch(&key);
                 }
                 return Ok(LiveLowering::Lowered(schema, behavior));
             }
         }
-        let failed = cache.failures.get(&key).filter(|f| f.hash == hash && f.reads.is_current()).map(|f| (f.error.clone(), f.reads.clone()));
+        let failed = cache.failures.get(&key).filter(|f| f.hash == hash && recorder.is_current(&f.reads)).map(|f| (f.error.clone(), f.reads.clone()));
         if let Some((error, reads)) = failed {
-            reads.replay();
+            recorder.replay(&reads);
             return Ok(LiveLowering::Failed(error));
         }
         let me = std::thread::current().id();
@@ -379,7 +380,7 @@ fn live_lowering(path: &Path, packages: &[BehaviorPackage], want_program: bool) 
                     .unwrap_or_else(|e| e.into_inner());
                 cache.waiting.remove(&me);
                 drop(cache);
-                return live_lowering(path, packages, want_program);
+                return live_lowering(path, packages, want_program, recorder);
             }
             Some(_) => None,
             None => {
@@ -397,19 +398,19 @@ fn live_lowering(path: &Path, packages: &[BehaviorPackage], want_program: bool) 
     {
         *attempts().lock().expect("attempts poisoned").entry(path.to_path_buf()).or_insert(0) += 1;
     }
-    orbital_core_base::read_set::begin();
+    recorder.begin();
     let lowered = crate::traced_parse(&source, &label).and_then(|ast| {
         tracing::debug_span!(target: orbital_core_base::logging::ns::LOLO, "lower", file = %label)
             .in_scope(|| {
                 crate::lower::lower_to_orb_with_prior_with(
                     &ast,
                     None,
-                    &crate::LowerOptions { packages: packages.to_vec(), ..Default::default() },
+                    &crate::LowerOptions { packages: packages.to_vec(), reads: recorder.clone(), ..Default::default() },
                 )
             })
             .map_err(|inner| crate::LoloError::Lower { path: label.clone(), inner })
     });
-    let reads = orbital_core_base::read_set::end();
+    let reads = recorder.end();
     LOWERING.with(|l| l.borrow_mut().remove(path));
     let lowered = match lowered {
         Ok(lowered) => lowered,
@@ -430,8 +431,8 @@ fn live_lowering(path: &Path, packages: &[BehaviorPackage], want_program: bool) 
 
 /// The contract a live behavior file publishes; `None` while an import cycle is lowering it, or when it does not
 /// lower (the compiler re-verifies the call site).
-fn live_contract(path: &Path, packages: &[BehaviorPackage]) -> Option<Arc<Behavior>> {
-    match live_lowering(path, packages, false) {
+fn live_contract(path: &Path, packages: &[BehaviorPackage], reads: &ReadRecorder) -> Option<Arc<Behavior>> {
+    match live_lowering(path, packages, false, reads) {
         Ok(LiveLowering::Lowered(_, behavior)) => Some(behavior),
         Ok(LiveLowering::Cycle) | Ok(LiveLowering::Failed(_)) => None,
         Err(e) => {
@@ -443,16 +444,16 @@ fn live_contract(path: &Path, packages: &[BehaviorPackage]) -> Option<Arc<Behavi
 
 /// The program the `.lolo` file at `path` lowers to against `packages`: the one lowering the contract check shares
 /// ([`live_lowering`]), or, while an import cycle is lowering the file, a lowering of its own.
-pub fn lower_live_file(path: &Path, packages: &[BehaviorPackage]) -> Result<orbital_core_base::schema::OrbitalSchema, crate::LoloError> {
-    match live_lowering(path, packages, true)? {
+pub fn lower_live_file(path: &Path, packages: &[BehaviorPackage], reads: &ReadRecorder) -> Result<orbital_core_base::schema::OrbitalSchema, crate::LoloError> {
+    match live_lowering(path, packages, true, reads)? {
         LiveLowering::Lowered(Some(schema), _) => Ok((*schema).clone()),
         LiveLowering::Failed(error) => Err(error),
         LiveLowering::Lowered(None, _) | LiveLowering::Cycle => {
             let label = path.display().to_string();
-            let source = orbital_core_base::read_set::read_to_string(path)
+            let source = reads.read_to_string(path)
                 .map_err(|e| crate::LoloError::Io { path: label.clone(), message: e.to_string() })?;
             let ast = crate::traced_parse(&source, &label)?;
-            crate::lower::lower_to_orb_with_prior_with(&ast, None, &crate::LowerOptions { packages: packages.to_vec(), ..Default::default() })
+            crate::lower::lower_to_orb_with_prior_with(&ast, None, &crate::LowerOptions { packages: packages.to_vec(), reads: reads.clone(), ..Default::default() })
                 .map_err(|inner| crate::LoloError::Lower { path: label, inner })
         }
     }
@@ -460,17 +461,17 @@ pub fn lower_live_file(path: &Path, packages: &[BehaviorPackage]) -> Result<orbi
 
 /// The trait names a live `.lolo` file declares (none while it does not parse), parsed once per file state: a path under
 /// an immutable root is never read again, any other is read again when its stamp changed (G-ORB-666).
-fn declared_traits(path: &Path) -> Result<Arc<Vec<String>>, ContractError> {
+fn declared_traits(path: &Path, reads: &ReadRecorder) -> Result<Arc<Vec<String>>, ContractError> {
     type Declared = HashMap<PathBuf, (Option<String>, Arc<Vec<String>>)>;
     static CACHE: OnceLock<Mutex<Declared>> = OnceLock::new();
     let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
     let stamp = if orbital_core_base::read_set::is_immutable(path) { None } else { orbital_core_base::read_set::stamp(path) };
     let hit = cache.lock().expect("declared traits cache poisoned").get(path).filter(|(seen, _)| *seen == stamp).map(|(_, names)| Arc::clone(names));
     if let Some(names) = hit {
-        orbital_core_base::read_set::note(path);
+        reads.note(path);
         return Ok(names);
     }
-    let source = orbital_core_base::read_set::read_to_string(path)
+    let source = reads.read_to_string(path)
         .map_err(|e| ContractError::Unreadable { root: path.display().to_string(), reason: e.to_string() })?;
     let names: Arc<Vec<String>> = Arc::new(
         crate::parser::parse_str(&source)
@@ -495,26 +496,26 @@ impl Slice {
         Ok(Slice::Live(LiveSlice::new(root)))
     }
 
-    fn get(&self, key: &str, packages: &[BehaviorPackage]) -> Result<Option<Arc<Behavior>>, ContractError> {
+    fn get(&self, key: &str, packages: &[BehaviorPackage], reads: &ReadRecorder) -> Result<Option<Arc<Behavior>>, ContractError> {
         match self {
             Slice::Declared(map) => Ok(map.get(key).cloned()),
-            Slice::Live(live) => Ok(live.file(key)?.and_then(|file| live_contract(&file, packages))),
+            Slice::Live(live) => Ok(live.file(key, reads)?.and_then(|file| live_contract(&file, packages, reads))),
         }
     }
 
-    fn keys(&self) -> Result<Vec<String>, ContractError> {
+    fn keys(&self, reads: &ReadRecorder) -> Result<Vec<String>, ContractError> {
         match self {
             Slice::Declared(map) => Ok(map.keys().cloned().collect()),
-            Slice::Live(live) => live.keys(),
+            Slice::Live(live) => live.keys(reads),
         }
     }
 
-    fn declares_trait(&self, key: &str, member: &str) -> Result<bool, ContractError> {
+    fn declares_trait(&self, key: &str, member: &str, reads: &ReadRecorder) -> Result<bool, ContractError> {
         match self {
             Slice::Declared(map) => Ok(map.get(key).is_some_and(|b| b.has_trait(member))),
             Slice::Live(live) => {
-                let Some(file) = live.file(key)? else { return Ok(false) };
-                Ok(declared_traits(&file)?.iter().any(|t| t == member))
+                let Some(file) = live.file(key, reads)? else { return Ok(false) };
+                Ok(declared_traits(&file, reads)?.iter().any(|t| t == member))
             }
         }
     }
@@ -581,14 +582,14 @@ impl LoloContracts {
     /// through to the other packages' std-named entries, since there are
     /// none by construction); on a std miss, search every other package: one
     /// hit resolves it, two is an [`Ambiguity`], none is `Ok(None)`.
-    pub fn get_behavior(&self, key: &str) -> Result<Option<Arc<Behavior>>, ContractError> {
-        if let Some(behavior) = self.std.get(key, &self.packages)? {
+    pub fn get_behavior(&self, key: &str, reads: &ReadRecorder) -> Result<Option<Arc<Behavior>>, ContractError> {
+        if let Some(behavior) = self.std.get(key, &self.packages, reads)? {
             return Ok(Some(behavior));
         }
 
         let mut found: Option<(&str, Arc<Behavior>)> = None;
         for (name_version, _, slice) in &self.others {
-            if let Some(behavior) = slice.get(key, &self.packages)? {
+            if let Some(behavior) = slice.get(key, &self.packages, reads)? {
                 match found {
                     None => found = Some((name_version.as_str(), behavior)),
                     Some((first, _)) => {
@@ -607,12 +608,12 @@ impl LoloContracts {
 
     /// The import paths of every installed behavior that declares a trait named `member`, in path order.
     /// A behavior whose source does not parse declares nothing here; lowering it reports its own error.
-    pub fn trait_declarers(&self, member: &str) -> Result<Vec<String>, ContractError> {
+    pub fn trait_declarers(&self, member: &str, reads: &ReadRecorder) -> Result<Vec<String>, ContractError> {
         let mut out = Vec::new();
         let slices = std::iter::once((STD_PREFIX, &self.std)).chain(self.others.iter().map(|(_, prefix, slice)| (prefix.as_str(), slice)));
         for (prefix, slice) in slices {
-            for key in slice.keys()? {
-                if slice.declares_trait(&key, member)? {
+            for key in slice.keys(reads)? {
+                if slice.declares_trait(&key, member, reads)? {
                     out.push(import_path(prefix, &key));
                 }
             }
@@ -642,17 +643,17 @@ impl LoloContracts {
     /// Every installed behavior as `(import path, key)`: std's as
     /// `std/behaviors/<key>`, another package's as `<orb.prefix>/<key>` —
     /// the spellings `uses … from "…"` resolves (see [`behavior_key_from_path`]).
-    pub fn import_paths(&self) -> Result<Vec<(String, String)>, ContractError> {
+    pub fn import_paths(&self, reads: &ReadRecorder) -> Result<Vec<(String, String)>, ContractError> {
         let mut out: Vec<(String, String)> = self
             .std
-            .keys()?
+            .keys(reads)?
             .into_iter()
             .map(|k| (import_path(STD_PREFIX, &k), k))
             .collect();
         for (_, prefix, slice) in &self.others {
             out.extend(
                 slice
-                    .keys()?
+                    .keys(reads)?
                     .into_iter()
                     .map(|k| (import_path(prefix, &k), k)),
             );
@@ -896,7 +897,7 @@ mod tests {
         let root = live_tree("duplicate");
         std::fs::create_dir_all(root.join("organisms")).expect("dir");
         std::fs::write(root.join("organisms").join("std-a.lolo"), "").expect("file");
-        let Err(ContractError::Ambiguous(amb)) = LiveSlice::new(root.clone()).file("std-a") else { panic!("the duplicate is refused") };
+        let Err(ContractError::Ambiguous(amb)) = LiveSlice::new(root.clone()).file("std-a", &ReadRecorder::new()) else { panic!("the duplicate is refused") };
         assert_eq!(amb.name, "std-a");
         assert!(amb.package_a.ends_with("std-a.lolo") && amb.package_b.ends_with("std-a.lolo") && amb.package_a != amb.package_b);
         let _ = std::fs::remove_dir_all(&root);
@@ -908,7 +909,7 @@ mod tests {
         std::fs::create_dir_all(root.join("organisms")).expect("dir");
         std::fs::write(root.join("organisms").join("std-b.lolo"), "").expect("file");
         let slice = LiveSlice::new(root.clone());
-        assert!(slice.file("std-a").unwrap().is_some() && slice.file("std-b").unwrap().is_some());
+        assert!(slice.file("std-a", &ReadRecorder::new()).unwrap().is_some() && slice.file("std-b", &ReadRecorder::new()).unwrap().is_some());
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -916,7 +917,7 @@ mod tests {
     fn edge_an_unreadable_package_tree_is_an_error_not_an_empty_package() {
         let root = std::env::temp_dir().join(format!("orb-live-slice-missing-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&root);
-        assert!(matches!(LiveSlice::new(root).file("std-a"), Err(ContractError::Unreadable { .. })));
+        assert!(matches!(LiveSlice::new(root).file("std-a", &ReadRecorder::new()), Err(ContractError::Unreadable { .. })));
     }
 
     fn age(dir: &std::path::Path) {
@@ -930,13 +931,13 @@ mod tests {
         age(&root);
         age(&root.join("atoms"));
         let slice = LiveSlice::new(root.clone());
-        assert!(slice.file("std-a").unwrap().is_some(), "an indexed key is found");
-        assert!(slice.file("std-b").unwrap().is_none(), "a key no file names is a miss");
+        assert!(slice.file("std-a", &ReadRecorder::new()).unwrap().is_some(), "an indexed key is found");
+        assert!(slice.file("std-b", &ReadRecorder::new()).unwrap().is_none(), "a key no file names is a miss");
         std::fs::write(root.join("atoms").join("std-b.lolo"), "").expect("file");
         age(&root.join("atoms"));
-        assert!(slice.file("std-b").unwrap().is_some(), "the folder's size moved, so the index reads it again");
+        assert!(slice.file("std-b", &ReadRecorder::new()).unwrap().is_some(), "the folder's size moved, so the index reads it again");
         std::fs::write(root.join("atoms").join("std-c.lolo"), "").expect("file");
-        assert!(slice.file("std-c").unwrap().is_some(), "control: a file added since the scan is found");
+        assert!(slice.file("std-c", &ReadRecorder::new()).unwrap().is_some(), "control: a file added since the scan is found");
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -944,9 +945,9 @@ mod tests {
     fn a_directory_stamped_close_to_the_scan_is_read_again_on_a_miss() {
         let root = live_tree("racy");
         let slice = LiveSlice::new(root.clone());
-        assert!(slice.file("std-a").unwrap().is_some());
+        assert!(slice.file("std-a", &ReadRecorder::new()).unwrap().is_some());
         std::fs::write(root.join("atoms").join("std-d.lolo"), "").expect("file");
-        assert!(slice.file("std-d").unwrap().is_some(), "a recently stamped directory cannot prove itself unchanged");
+        assert!(slice.file("std-d", &ReadRecorder::new()).unwrap().is_some(), "a recently stamped directory cannot prove itself unchanged");
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -989,7 +990,7 @@ mod tests {
         std::fs::create_dir_all(&dir).expect("dir");
         let std = minimal_std(&dir);
         for i in 0..LOWERED_PROGRAMS_KEPT + 5 {
-            lower_live_file(&tiny(&dir, &format!("bound-{i}")), &std).expect("lowers");
+            lower_live_file(&tiny(&dir, &format!("bound-{i}")), &std, &ReadRecorder::new()).expect("lowers");
         }
         assert!(kept_programs() <= LOWERED_PROGRAMS_KEPT, "{} programs kept", kept_programs());
         let _ = std::fs::remove_dir_all(&dir);
@@ -1007,12 +1008,12 @@ mod tests {
         let _ = orbital_core_base::read_set::declare_immutable_roots(vec![root.clone()]);
         let std = minimal_std(&frozen);
         let (inside, outside) = (tiny(&frozen, "snap"), tiny(&live, "ctrl"));
-        let first = serde_json::to_value(lower_live_file(&inside, &std).expect("lowers")).expect("json");
-        let control = serde_json::to_value(lower_live_file(&outside, &std).expect("lowers")).expect("json");
+        let first = serde_json::to_value(lower_live_file(&inside, &std, &ReadRecorder::new()).expect("lowers")).expect("json");
+        let control = serde_json::to_value(lower_live_file(&outside, &std, &ReadRecorder::new()).expect("lowers")).expect("json");
         std::fs::write(&inside, std::fs::read_to_string(&inside).unwrap().replace("Osnap", "Ochanged")).expect("write");
         std::fs::write(&outside, std::fs::read_to_string(&outside).unwrap().replace("Octrl", "Ochanged")).expect("write");
-        let again = serde_json::to_value(lower_live_file(&inside, &std).expect("lowers")).expect("json");
-        let control_again = serde_json::to_value(lower_live_file(&outside, &std).expect("lowers")).expect("json");
+        let again = serde_json::to_value(lower_live_file(&inside, &std, &ReadRecorder::new()).expect("lowers")).expect("json");
+        let control_again = serde_json::to_value(lower_live_file(&outside, &std, &ReadRecorder::new()).expect("lowers")).expect("json");
         assert_eq!(first, again, "a file under an immutable root is served from the snapshot, not read again");
         assert_ne!(control, control_again, "control: a file outside it is read again and its change is seen");
         for dir in [&frozen, &live] {
@@ -1029,13 +1030,13 @@ mod tests {
         let path = tiny(&dir, "rew");
         let lowerings = || LOWERINGS.with(std::cell::Cell::get);
         let before = lowerings();
-        lower_live_file(&path, &std).expect("lowers");
+        lower_live_file(&path, &std, &ReadRecorder::new()).expect("lowers");
         let text = std::fs::read_to_string(&path).unwrap();
         std::fs::write(&path, &text).expect("write");
-        lower_live_file(&path, &std).expect("lowers");
+        lower_live_file(&path, &std, &ReadRecorder::new()).expect("lowers");
         assert_eq!(lowerings(), before + 1, "same content, new stamp: reused by content hash");
         std::fs::write(&path, text.replace("Orew", "Oedited")).expect("write");
-        lower_live_file(&path, &std).expect("lowers");
+        lower_live_file(&path, &std, &ReadRecorder::new()).expect("lowers");
         assert_eq!(lowerings(), before + 2, "an edited source is lowered again");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1049,14 +1050,14 @@ mod tests {
         let path = tiny(&dir, "twice");
         let lowerings = || LOWERINGS.with(std::cell::Cell::get);
         let before = lowerings();
-        let first = serde_json::to_value(lower_live_file(&path, &std).expect("lowers")).expect("json");
+        let first = serde_json::to_value(lower_live_file(&path, &std, &ReadRecorder::new()).expect("lowers")).expect("json");
         assert_eq!(lowerings(), before + 1, "the first open lowers the file");
-        let second = serde_json::to_value(lower_live_file(&path, &std).expect("lowers")).expect("json");
-        assert!(live_contract(&path, &std).is_some());
+        let second = serde_json::to_value(lower_live_file(&path, &std, &ReadRecorder::new()).expect("lowers")).expect("json");
+        assert!(live_contract(&path, &std, &ReadRecorder::new()).is_some());
         assert_eq!(lowerings(), before + 1, "a second open of the same content lowers nothing, program or contract");
         assert_eq!(first, second);
         std::fs::write(&path, std::fs::read_to_string(&path).unwrap().replace("Otwice", "Oedited")).expect("write");
-        lower_live_file(&path, &std).expect("lowers");
+        lower_live_file(&path, &std, &ReadRecorder::new()).expect("lowers");
         assert_eq!(lowerings(), before + 2, "control: an edit lowers again");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1072,13 +1073,13 @@ mod tests {
         }
         let _ = orbital_core_base::read_set::declare_immutable_roots(vec![root.clone()]);
         let (inside, outside) = (tiny(&frozen, "tsnap"), tiny(&live, "tctrl"));
-        assert_eq!(*declared_traits(&inside).unwrap(), vec!["T".to_string()]);
-        assert_eq!(*declared_traits(&outside).unwrap(), vec!["T".to_string()]);
+        assert_eq!(*declared_traits(&inside, &ReadRecorder::new()).unwrap(), vec!["T".to_string()]);
+        assert_eq!(*declared_traits(&outside, &ReadRecorder::new()).unwrap(), vec!["T".to_string()]);
         for path in [&inside, &outside] {
             std::fs::write(path, std::fs::read_to_string(path).unwrap().replace("trait T ->", "trait Renamed ->")).expect("write");
         }
-        assert_eq!(*declared_traits(&inside).unwrap(), vec!["T".to_string()], "a file under an immutable root is not read again");
-        assert_eq!(*declared_traits(&outside).unwrap(), vec!["Renamed".to_string()], "control: a file outside it is read again");
+        assert_eq!(*declared_traits(&inside, &ReadRecorder::new()).unwrap(), vec!["T".to_string()], "a file under an immutable root is not read again");
+        assert_eq!(*declared_traits(&outside, &ReadRecorder::new()).unwrap(), vec!["Renamed".to_string()], "control: a file outside it is read again");
         for dir in [&frozen, &live] {
             let _ = std::fs::remove_dir_all(dir);
         }
@@ -1091,12 +1092,12 @@ mod tests {
         std::fs::create_dir_all(&dir).expect("dir");
         let std = minimal_std(&dir);
         let first = tiny(&dir, "evicted-first");
-        let before = serde_json::to_value(lower_live_file(&first, &std).expect("lowers")).expect("json");
+        let before = serde_json::to_value(lower_live_file(&first, &std, &ReadRecorder::new()).expect("lowers")).expect("json");
         for i in 0..LOWERED_PROGRAMS_KEPT + 2 {
-            lower_live_file(&tiny(&dir, &format!("evict-{i}")), &std).expect("lowers");
+            lower_live_file(&tiny(&dir, &format!("evict-{i}")), &std, &ReadRecorder::new()).expect("lowers");
         }
-        assert!(live_contract(&first, &std).is_some(), "the contract is still known after its program was pushed out");
-        let after = serde_json::to_value(lower_live_file(&first, &std).expect("lowers again")).expect("json");
+        assert!(live_contract(&first, &std, &ReadRecorder::new()).is_some(), "the contract is still known after its program was pushed out");
+        let after = serde_json::to_value(lower_live_file(&first, &std, &ReadRecorder::new()).expect("lowers again")).expect("json");
         assert_eq!(before, after, "lowered again, the program is the same");
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1110,13 +1111,13 @@ mod tests {
         let broken = dir.join("broken.lolo");
         std::fs::write(&broken, "app broken [\n  version: \"1.0.0\",\n]\n\norbital O {\n  trait T -> (((\n}\n").expect("write");
         for _ in 0..50 {
-            assert!(live_contract(&broken, &std).is_none(), "a file that does not lower has no contract");
+            assert!(live_contract(&broken, &std, &ReadRecorder::new()).is_none(), "a file that does not lower has no contract");
         }
-        assert!(lower_live_file(&broken, &std).is_err(), "asking for its program reports the error");
+        assert!(lower_live_file(&broken, &std, &ReadRecorder::new()).is_err(), "asking for its program reports the error");
         assert_eq!(lowering_attempts(&broken), 1, "lowered once, however many asked");
         let fixed = tiny(&dir, "fixed");
         std::fs::copy(&fixed, &broken).expect("fix");
-        assert!(live_contract(&broken, &std).is_some(), "once it changes it lowers again");
+        assert!(live_contract(&broken, &std, &ReadRecorder::new()).is_some(), "once it changes it lowers again");
         assert_eq!(lowering_attempts(&broken), 2);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -1134,7 +1135,7 @@ mod tests {
                 .map(|_| {
                     scope.spawn(|| {
                         start.wait();
-                        matches!(live_lowering(&path, &std, true), Ok(LiveLowering::Lowered(Some(_), _)))
+                        matches!(live_lowering(&path, &std, true, &ReadRecorder::new()), Ok(LiveLowering::Lowered(Some(_), _)))
                     })
                 })
                 .collect();
@@ -1159,7 +1160,7 @@ mod tests {
                 .map(|_| {
                     scope.spawn(|| {
                         start.wait();
-                        lower_live_file(&broken, &std).is_err()
+                        lower_live_file(&broken, &std, &ReadRecorder::new()).is_err()
                     })
                 })
                 .collect();
@@ -1178,7 +1179,7 @@ mod tests {
         let std = minimal_std(&dir);
         let ok = tiny(&dir, "lowers-once");
         for _ in 0..20 {
-            assert!(live_contract(&ok, &std).is_some());
+            assert!(live_contract(&ok, &std, &ReadRecorder::new()).is_some());
         }
         assert_eq!(lowering_attempts(&ok), 1);
         let _ = std::fs::remove_dir_all(&dir);

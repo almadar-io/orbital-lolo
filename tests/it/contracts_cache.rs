@@ -18,10 +18,10 @@ fn unchanged_packages_load_once_and_a_new_lolo_is_seen() {
     let first = LoloContracts::load_shared(&packages).unwrap();
     let again = LoloContracts::load_shared(&packages).unwrap();
     assert!(Arc::ptr_eq(&first, &again), "an unchanged package set is not loaded again");
-    assert!(first.get_behavior("zz-new").unwrap().is_none(), "control: not yet authored");
+    assert!(first.get_behavior("zz-new", &Default::default()).unwrap().is_none(), "control: not yet authored");
 
     std::fs::write(pkg.join("behaviors/lolo/zz-new.lolo"), LOLO).unwrap();
-    let behavior = first.get_behavior("zz-new").unwrap().expect("a new .lolo is derived on demand");
+    let behavior = first.get_behavior("zz-new", &Default::default()).unwrap().expect("a new .lolo is derived on demand");
     assert!(behavior.has_trait("ZzBar"));
 }
 
@@ -36,11 +36,11 @@ fn under_an_immutable_root_a_second_open_reads_the_index_and_the_contract_withou
     std::fs::write(pkg.join("behaviors/lolo/zz-first.lolo"), LOLO.replace("ZzBar", "ZzFirst").replace("ZzOrbital", "ZzOne")).unwrap();
     let packages = discover(&root, &root.join("store")).unwrap();
     let contracts = LoloContracts::load_shared(&packages).unwrap();
-    assert!(contracts.get_behavior("zz-first").unwrap().expect("first open").has_trait("ZzFirst"));
+    assert!(contracts.get_behavior("zz-first", &Default::default()).unwrap().expect("first open").has_trait("ZzFirst"));
 
     std::fs::write(pkg.join("behaviors/lolo/zz-first.lolo"), LOLO.replace("ZzBar", "ZzEdited").replace("ZzOrbital", "ZzOne")).unwrap();
     std::fs::write(pkg.join("behaviors/lolo/zz-late.lolo"), LOLO).unwrap();
     let second = LoloContracts::load_shared(&discover(&root, &root.join("store")).unwrap()).unwrap();
-    assert!(second.get_behavior("zz-first").unwrap().expect("second open").has_trait("ZzFirst"), "the contract is the first open's: the file was not read again");
-    assert!(second.get_behavior("zz-late").unwrap().is_none(), "the folder was not walked again");
+    assert!(second.get_behavior("zz-first", &Default::default()).unwrap().expect("second open").has_trait("ZzFirst"), "the contract is the first open's: the file was not read again");
+    assert!(second.get_behavior("zz-late", &Default::default()).unwrap().is_none(), "the folder was not walked again");
 }

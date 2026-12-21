@@ -281,6 +281,7 @@ pub fn complete(
     offset: usize,
     contracts: Option<&LoloContracts>,
 ) -> CompletionResult {
+    let reads = orbital_core_base::read_set::ReadRecorder::new();
     let mut offset = offset.min(source.len());
     while !source.is_char_boundary(offset) {
         offset -= 1;
@@ -297,7 +298,7 @@ pub fn complete(
             && words[2] == "from"
         {
             let prefix = &line[quote + 1..];
-            let Some(paths) = contracts.and_then(|c| c.import_paths().ok()) else {
+            let Some(paths) = contracts.and_then(|c| c.import_paths(&reads).ok()) else {
                 return none(prefix);
             };
             return filtered(
@@ -363,7 +364,7 @@ pub fn complete(
             let alias = trailing_word(alias_part);
             let Some(behavior) = contracts
                 .zip(uses_aliases(source).get(alias).cloned())
-                .and_then(|(c, key)| c.get_behavior(&key).ok().flatten())
+                .and_then(|(c, key)| c.get_behavior(&key, &reads).ok().flatten())
             else {
                 return none(word);
             };
@@ -475,7 +476,7 @@ pub fn complete(
                     parts.next()?,
                     parts.next()?.split_whitespace().next()?,
                 );
-                let behavior = c.get_behavior(aliases.get(alias)?).ok().flatten()?;
+                let behavior = c.get_behavior(aliases.get(alias)?, &reads).ok().flatten()?;
                 match member {
                     "traits" => behavior.traits.get(name).map(|t| t.config.clone()),
                     "orbitals" => behavior.orbitals.get(name).map(|o| o.config.clone()),

@@ -86,6 +86,8 @@ pub(crate) use type_helpers::{
 pub struct LowerOptions {
     pub packages: Vec<BehaviorPackage>,
     pub source_path: Option<std::path::PathBuf>,
+    /// Where the files this lowering reads are recorded; a clone shares the recording.
+    pub reads: orbital_core_base::read_set::ReadRecorder,
 }
 
 /// The language of the `@almadar/core` this build was made against; a newer installed language is refused by name.
@@ -178,7 +180,7 @@ pub fn lower_to_orb_with_prior_and_map_with(
         },
         other => LowerError::BehaviorPackages(other.to_string()),
     })?;
-    lower_impl(ast, prior, &contracts)
+    lower_impl(ast, prior, &contracts, &options.reads)
 }
 
 /// Discover installed behavior packages from the current directory and the
@@ -205,13 +207,14 @@ fn lower_impl(
     ast: &Program,
     prior: Option<&OrbitalSchema>,
     contracts: &LoloContracts,
+    reads: &orbital_core_base::read_set::ReadRecorder,
 ) -> Result<(OrbitalSchema, crate::source_map::LoloSourceMap), LowerError> {
     if ast.app.legacy_lines {
         return Err(crate::error::app_header_legacy_error().located(ast.app.span));
     }
     let mut source_map = crate::source_map::LoloSourceMap::new();
     let ast = &projection::resolve_field_projections(ast)?;
-    let mut schema = lower_to_orb_names_only(ast, &mut source_map, contracts)?;
+    let mut schema = lower_to_orb_names_only(ast, &mut source_map, contracts, reads)?;
     orbital_core_eval::evaluator::bake_list_shapes(&mut schema)
         .expect("an orbital serializes to JSON and back");
     let synthetic_traits: HashSet<String> = ast
@@ -256,6 +259,7 @@ fn lower_to_orb_names_only(
     ast: &Program,
     source_map: &mut crate::source_map::LoloSourceMap,
     contracts: &LoloContracts,
+    reads: &orbital_core_base::read_set::ReadRecorder,
 ) -> Result<OrbitalSchema, LowerError> {
     for u in ast
         .uses
@@ -430,8 +434,8 @@ fn lower_to_orb_names_only(
     check_listens_integrity(&orbitals)?;
     check_button_transitions(&orbitals)?;
     check_emit_payload_literals(&orbitals, &orbital_entity_names)?;
-    check_behavior_contracts(&orbitals, contracts)?;
-    checks::type_call_site_message_keys(&mut orbitals, contracts);
+    check_behavior_contracts(&orbitals, contracts, reads)?;
+    checks::type_call_site_message_keys(&mut orbitals, contracts, reads);
 
     let mut schema = OrbitalSchema {
         type_contract_version: Some(1),

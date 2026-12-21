@@ -151,9 +151,9 @@ orbital ChromeOrbital {
 }
 
 fn reads_of_a_lower(opts: &LowerOptions) -> orbital_core_base::read_set::ReadSet {
-    orbital_core_base::read_set::begin();
+    opts.reads.begin();
     let lowered = parse_and_lower_str_with(&consumer("NewBar"), opts);
-    let reads = orbital_core_base::read_set::end();
+    let reads = opts.reads.end();
     lowered.expect("the live trait resolves");
     reads
 }
@@ -169,17 +169,17 @@ fn a_cached_live_contract_still_records_its_nested_imports_and_goes_stale_with_t
     assert!(first.paths().any(|p| p == &nested), "control: the lowering that read it records it");
     let cached = reads_of_a_lower(&opts);
     assert!(cached.paths().any(|p| p == &nested), "the cached hit records the nested import too");
-    assert!(cached.is_current());
+    assert!(opts.reads.is_current(&cached));
     fs::write(&nested, base_atom("OtherBar")).unwrap();
-    assert!(!cached.is_current(), "editing the nested import changes the recorded state");
+    assert!(!opts.reads.is_current(&cached), "editing the nested import changes the recorded state");
     let after = reads_of_a_lower(&opts);
-    assert!(after.is_current());
+    assert!(opts.reads.is_current(&after));
 }
 
 fn consumer_reads(opts: &LowerOptions) -> orbital_core_base::read_set::ReadSet {
-    orbital_core_base::read_set::begin();
+    opts.reads.begin();
     let lowered = parse_and_lower_str_with(&consumer("NewBar"), opts);
-    let reads = orbital_core_base::read_set::end();
+    let reads = opts.reads.end();
     lowered.expect("the live trait resolves");
     reads
 }
@@ -190,12 +190,12 @@ fn a_lower_through_a_package_goes_stale_when_a_package_file_changes_or_one_is_ad
     let opts = options(package(tmp.path(), true, &chrome("NewBar", "")));
     let atoms = tmp.path().join("zz/behaviors/lolo/atoms");
     let unchanged = consumer_reads(&opts);
-    assert!(unchanged.is_current(), "control: nothing changed");
-    assert!(consumer_reads(&opts).is_current(), "control: a cached read is still current");
+    assert!(opts.reads.is_current(&unchanged), "control: nothing changed");
+    assert!(opts.reads.is_current(&consumer_reads(&opts)), "control: a cached read is still current");
     fs::write(atoms.join("zz-extra.lolo"), base_atom("ExtraBar")).unwrap();
-    assert!(!unchanged.is_current(), "a file added to a package directory");
+    assert!(!opts.reads.is_current(&unchanged), "a file added to a package directory");
     let after_add = consumer_reads(&opts);
-    assert!(after_add.is_current());
+    assert!(opts.reads.is_current(&after_add));
     fs::write(atoms.join("zz-chrome.lolo"), chrome("RenamedBar", "")).unwrap();
-    assert!(!after_add.is_current(), "a package file edited");
+    assert!(!opts.reads.is_current(&after_add), "a package file edited");
 }

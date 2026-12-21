@@ -136,9 +136,9 @@ pub fn parse_and_lower_str_with_prior(
 
 /// The program the `.lolo` file at `path` lowers to against the installed packages: the lowering the contract check
 /// shares ([`registry::lower_live_file`]), so a behavior one resolve both checks and inlines is lowered once.
-pub fn lower_file(path: &std::path::Path) -> Result<OrbitalSchema, LoloError> {
+pub fn lower_file(path: &std::path::Path, reads: &orbital_core_base::read_set::ReadRecorder) -> Result<OrbitalSchema, LoloError> {
     let options = lower::discovered_options().map_err(|inner| LoloError::Lower { path: path.display().to_string(), inner })?;
-    registry::lower_live_file(path, &options.packages)
+    registry::lower_live_file(path, &options.packages, reads)
 }
 
 /// [`parse_and_lower_str_with_prior`] tagging errors with `path`.
@@ -147,14 +147,22 @@ pub fn parse_and_lower_str_with_prior_at(
     prior: Option<&OrbitalSchema>,
     path: &str,
 ) -> Result<OrbitalSchema, LoloError> {
+    parse_and_lower_str_recorded(source, prior, path, &orbital_core_base::read_set::ReadRecorder::new()).map(|(schema, _map)| schema)
+}
+
+/// [`parse_and_lower_str_with_prior_at`] additionally returning the L2 source map, and noting every file the lowering
+/// reads on `reads`, so a result built from it is reused only while those files are unchanged.
+pub fn parse_and_lower_str_recorded(
+    source: &str,
+    prior: Option<&OrbitalSchema>,
+    path: &str,
+    reads: &orbital_core_base::read_set::ReadRecorder,
+) -> Result<(OrbitalSchema, LoloSourceMap), LoloError> {
     let ast = traced_parse(source, path)?;
-    let schema = tracing::debug_span!(target: LOLO, "lower", file = path)
-        .in_scope(|| lower_to_orb_with_prior(&ast, prior))
-        .map_err(|e| LoloError::Lower {
-            path: path.to_string(),
-            inner: e,
-        })?;
-    Ok(schema)
+    let options = lower::LowerOptions { reads: reads.clone(), ..lower::discovered_options().map_err(|inner| LoloError::Lower { path: path.to_string(), inner })? };
+    tracing::debug_span!(target: LOLO, "lower", file = path)
+        .in_scope(|| lower::lower_to_orb_with_prior_and_map_with(&ast, prior, &options))
+        .map_err(|inner| LoloError::Lower { path: path.to_string(), inner })
 }
 
 /// [`parse_and_lower_str_at`] additionally returning the L2 source map (see
@@ -164,12 +172,5 @@ pub fn parse_and_lower_str_with_map(
     source: &str,
     path: &str,
 ) -> Result<(OrbitalSchema, LoloSourceMap), LoloError> {
-    let ast = traced_parse(source, path)?;
-    let (schema, map) = tracing::debug_span!(target: LOLO, "lower", file = path)
-        .in_scope(|| lower_to_orb_with_map(&ast))
-        .map_err(|e| LoloError::Lower {
-            path: path.to_string(),
-            inner: e,
-        })?;
-    Ok((schema, map))
+    parse_and_lower_str_recorded(source, None, path, &orbital_core_base::read_set::ReadRecorder::new())
 }

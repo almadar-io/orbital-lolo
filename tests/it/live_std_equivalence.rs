@@ -18,7 +18,7 @@ fn config(trait_config: &std::collections::HashMap<String, String>) -> Vec<(Stri
 
 #[test]
 fn std_modal_contract_is_derived_from_its_lolo() {
-    let modal = std_contracts().get_behavior("std-modal").unwrap().expect("std-modal");
+    let modal = std_contracts().get_behavior("std-modal", &Default::default()).unwrap().expect("std-modal");
     assert_eq!(modal.pages, vec!["ModalRecordModalPage".to_string()]);
     assert!(modal.has_orbital("ModalRecordOrbital"));
     let t = modal.trait_contract("ModalRecordModal").expect("trait");
@@ -44,7 +44,7 @@ fn std_modal_contract_is_derived_from_its_lolo() {
 
 #[test]
 fn std_agent_assistant_contract_is_derived_from_its_lolo() {
-    let a = std_contracts().get_behavior("std-agent-assistant").unwrap().expect("assistant");
+    let a = std_contracts().get_behavior("std-agent-assistant", &Default::default()).unwrap().expect("assistant");
     let mut pages = a.pages.clone();
     pages.sort();
     assert_eq!(
@@ -67,7 +67,7 @@ fn std_agent_assistant_contract_is_derived_from_its_lolo() {
     let loop_ = a.trait_contract("AssistantLoop").unwrap();
     assert_eq!(loop_.config.get("tools").map(String::as_str), Some("[AgentTool]"));
     assert!(a.trait_contract("AgentRunHistory").unwrap().config.is_empty());
-    assert!(!std_contracts().get_behavior("std-no-such-behavior").unwrap().is_some());
+    assert!(!std_contracts().get_behavior("std-no-such-behavior", &Default::default()).unwrap().is_some());
 }
 
 fn std_organism_path(file_name: &str) -> std::path::PathBuf {
@@ -92,7 +92,7 @@ fn lower_and_resolve_on_stack(path: std::path::PathBuf, stack: usize) -> Result<
         .stack_size(stack)
         .spawn(move || {
             let lowered = orbital_lolo::parse_and_lower(&path).map_err(|e| e.to_string())?;
-            orbital_compiler::loader::register_source_lowerer(|path, _, _| orbital_test_support::lower_lolo_file(path));
+            orbital_compiler::loader::register_source_lowerer(|path, loader, _| orbital_test_support::lower_lolo_file_in(path, loader.reads()));
             let start = Path::new(env!("CARGO_MANIFEST_DIR"));
             let user_store = orbital_core_base::behavior_packages::user_store_dir().unwrap_or_else(|| start.to_path_buf());
             let packages = orbital_core_base::behavior_packages::discover(start, &user_store).map_err(|e| e.to_string())?;
