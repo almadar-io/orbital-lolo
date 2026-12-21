@@ -7,7 +7,11 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
 - **Codes:** new gaps use this repo's prefix `G-ORBITAL-LOLO-`. Take the "Next code" below, then bump it in the same edit. Codes are never reused or renamed.
 - **Close by deleting.** Remove the entry in the same commit as the fix.
 
-Next code: `G-ORBITAL-LOLO-011`
+Next code: `G-ORBITAL-LOLO-012`
+
+- **G-ORBITAL-LOLO-011** [architectural] — A composed orbital (`orbital X = Atom.orbitals.Y { ... }`) cannot carry `page ...` (the parser rejects it) and a `pages { }` override on it is dropped in lowering (`src/lower/orbital_ref.rs` carries `pages_remap` only as a remap of the atom's own pages, never adds one). A composing atom therefore cannot mount a std trait inside the composed orbital, and must either mount it on another orbital's page (trait-wars-castle.lolo mounts BuildTree and GameCalendar on the castle page) or declare a plain orbital with a copy of the std entity shape (trait-wars-campaign.lolo's TwCampFlow copies std-objective-flow's FlowState, a type copy). Owner: orbital-lolo (parser and `lower/orbital_ref.rs`; read-only decision, the crate is under the kernel and shell freeze on main, so the change belongs on the erlang branch). Reproduce: add a `page` to a composed orbital in a Trait Wars atom, or a `pages { }` override, and lower. Prevention rung: (1) the `.lolo` type system (the language should state the page or refuse the override with an author-time error instead of dropping it). Severity: medium. Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: no.
 
 - **G-ORBITAL-LOLO-010** [mechanical] — A record type that declares the same field twice is accepted silently: `riya-level-plain.lolo` had `size : number` on two consecutive lines of its `RiyaPlainFx` type after an agent edit (2026-12-20, erlang), and `orb-erlang validate` answered exit 0 with no finding. A duplicate name in a type is always a mistake and can hide a conflicting second declaration (`size : number` vs `size : string`). orbital-lolo (lowering of `type` / entity field lists). Reproduce: add a second `size : number` line to that type and validate. Prevention rung: (1) the `.lolo` type system (lowering refuses a duplicate field name in a record, entity or payload type).
   Severity: low. Root cause: one-off.
