@@ -1135,7 +1135,7 @@ pub(crate) fn lower_trait(
         (None, None)
     };
 
-    Ok(TraitDefinition { dropped_listens: None,
+    Ok(TraitDefinition { use_view: Default::default(), dropped_listens: None,
         name: t.name.clone(),
         entity_rebindable,
         entity_contract,
