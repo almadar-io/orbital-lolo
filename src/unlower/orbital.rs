@@ -26,8 +26,13 @@ fn sorted_pairs(map: &orbital_core_base::collections::IndexMap<String, String>) 
     v
 }
 
-fn sorted_str_pairs(map: &orbital_core_base::collections::IndexMap<String, String>) -> Vec<(String, String)> {
-    let mut v: Vec<_> = map.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+fn sorted_str_pairs(
+    map: &orbital_core_base::collections::IndexMap<
+        orbital_core_base::schema::NonEmptyText,
+        orbital_core_base::schema::NonEmptyText,
+    >,
+) -> Vec<(String, String)> {
+    let mut v: Vec<_> = map.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
     v.sort();
     v
 }
@@ -522,6 +527,7 @@ pub(super) fn orbital(o: &CoreOrbital, global: &AliasShapes) -> Result<Orbital, 
         let mut overrides: Vec<_> = r.traits.iter().flatten().collect();
         overrides.sort_by(|a, b| a.0.cmp(b.0));
         for (name, o) in overrides {
+            let o = &o.0;
             out.trait_overrides.push(crate::ast::TraitOverride {
                 trait_name: name.clone(),
                 linked_entity: o.linked_entity.clone(),

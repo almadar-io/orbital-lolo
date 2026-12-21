@@ -103,15 +103,19 @@ pub(super) fn trait_reference(
         TraitReference::Inline(td) => trait_definition(td),
         TraitReference::Reference {
             reference,
-            name,
-            linked_entity,
-            config,
-            events,
-            fields,
-            listens,
-            emits_scope,
-            type_args,
-            dispatch,
+            binding:
+                orbital_core_base::schema::TraitBinding {
+                    name,
+                    linked_entity,
+                    config,
+                    events,
+                    fields,
+                    listens,
+                    emits_scope,
+                    type_args,
+                    dispatch,
+                    ..
+                },
             ..
         } => {
             let reference = reference

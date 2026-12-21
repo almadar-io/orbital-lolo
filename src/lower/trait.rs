@@ -228,7 +228,7 @@ pub(crate) fn lower_trait_decl(
     }
 }
 
-fn non_empty_map(
+pub(super) fn non_empty_map(
     construct: &str,
     map: Option<IndexMap<String, String>>,
 ) -> Result<Option<IndexMap<NonEmptyText, NonEmptyText>>, LowerError> {
@@ -492,25 +492,25 @@ pub(crate) fn lower_trait_reference(
     let fields = non_empty_map("trait reference `fields` entry", fields)?;
 
     Ok(TraitReference::Reference {
-        dispatch: t.dispatch.map(lower_dispatch),
-        id: None,
         reference: Some(ref_data.reference.clone()),
-        name: Some(
-            ref_data
-                .name_override
-                .clone()
-                .unwrap_or_else(|| t.name.clone()),
-        ),
-        linked_entity: t.linked_entity.clone(),
-        config,
-        events,
-        fields,
-        listens,
-        emits_scope,
-        event_ids: None,
-        linked_entity_id: None,
         ref_id: None,
-        type_args,
+        binding: TraitBinding {
+            dispatch: t.dispatch.map(lower_dispatch),
+            name: Some(
+                ref_data
+                    .name_override
+                    .clone()
+                    .unwrap_or_else(|| t.name.clone()),
+            ),
+            linked_entity: t.linked_entity.clone(),
+            config,
+            events,
+            fields,
+            listens,
+            emits_scope,
+            type_args,
+            ..Default::default()
+        },
     })
 }
 

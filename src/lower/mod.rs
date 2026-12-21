@@ -21,7 +21,7 @@ use orbital_core_base::schema::{
     NonEmptyText, OrbitalSchema, PageDefinition, PageRef, PageRefObject, PayloadField,
     Persistence as CorePersistence, RelationDefinition, SExpression, StateDefinition, StateMachine,
     StringOrArray, StringOrNumber, ThemeDefinition, ThemeRef, ThemeTokens, ThemeVariant,
-    TickDefinition, TraitDefinition, TraitReference, TransitionDefinition,
+    TickDefinition, TraitBinding, TraitDefinition, TraitReference, TransitionDefinition,
     UseDeclaration,
 };
 use std::collections::{BTreeMap, HashMap, HashSet};

@@ -37,7 +37,7 @@ fn reference_dispatch(name: &str) -> Option<DispatchMode> {
         .traits
         .iter()
         .find_map(|t| match t {
-            TraitReference::Reference { name: n, dispatch, .. } if n.as_deref() == Some(name) => Some(dispatch.clone()),
+            TraitReference::Reference { binding, .. } if binding.name.as_deref() == Some(name) => Some(binding.dispatch.clone()),
             _ => None,
         })
         .unwrap_or_else(|| panic!("no reference named {name}"))

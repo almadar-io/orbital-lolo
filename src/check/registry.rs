@@ -775,12 +775,12 @@ impl Behavior {
                         },
                     ),
                     TraitReference::Reference {
-                        name,
                         reference,
-                        config,
+                        binding,
                         ..
                     } => {
-                        let Some(name) = name.clone().or_else(|| {
+                        let config = &binding.config;
+                        let Some(name) = binding.name.clone().or_else(|| {
                             reference
                                 .as_deref()
                                 .and_then(|r| r.rsplit('.').next())

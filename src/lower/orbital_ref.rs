@@ -230,15 +230,16 @@ pub(crate) fn lower_orbital_reference(
                 )?;
                 map.insert(
                     t.trait_name.clone(),
-                    orbital_core_base::schema::OrbitalRefTraitOverride {
+                    orbital_core_base::schema::OrbitalRefTraitOverride(TraitBinding {
                         linked_entity: t.linked_entity.clone(),
                         config: lowered.config,
-                        events: lowered.events,
-                        fields: lowered.fields,
+                        events: super::r#trait::non_empty_map("trait override `events` entry", lowered.events)?,
+                        fields: super::r#trait::non_empty_map("trait override `fields` entry", lowered.fields)?,
                         listens: lowered.listens,
                         emits_scope: lowered.emits_scope,
                         dispatch: t.dispatch.map(super::r#trait::lower_dispatch),
-                    },
+                        ..Default::default()
+                    }),
                 );
             }
             Some(map)

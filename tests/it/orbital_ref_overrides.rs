@@ -172,12 +172,24 @@ fn traits_block_lowers_each_entry_keyed_by_upstream_name() {
     let traits = r.traits.expect("traits lowered");
     assert_eq!(traits.len(), 2);
 
-    let list = &traits["NoteList"];
+    let list = &traits["NoteList"].0;
+    let pair_of = |map: &orbital_core_base::collections::IndexMap<
+        orbital_core_base::schema::NonEmptyText,
+        orbital_core_base::schema::NonEmptyText,
+    >,
+                   key: &str| {
+        map.iter()
+            .find(|(k, _)| k.as_str() == key)
+            .map(|(_, v)| v.as_str().to_string())
+    };
     assert_eq!(
-        list.events.as_ref().expect("events")["NOTE_OPEN"],
-        "NOTE_VIEW"
+        pair_of(list.events.as_ref().expect("events"), "NOTE_OPEN").as_deref(),
+        Some("NOTE_VIEW")
     );
-    assert_eq!(list.fields.as_ref().expect("fields")["title"], "subject");
+    assert_eq!(
+        pair_of(list.fields.as_ref().expect("fields"), "title").as_deref(),
+        Some("subject")
+    );
     assert!(list
         .config
         .as_ref()
@@ -187,7 +199,7 @@ fn traits_block_lowers_each_entry_keyed_by_upstream_name() {
     assert_eq!(list.linked_entity, None);
     assert!(list.listens.is_none());
 
-    let form = &traits["NoteForm"];
+    let form = &traits["NoteForm"].0;
     assert_eq!(form.linked_entity.as_deref(), Some("Draft"));
     assert!(form.config.is_none() && form.events.is_none() && form.fields.is_none());
 }
@@ -238,12 +250,12 @@ const TRAIT_MODES: &str = "  traits {
 fn traits_block_entries_take_a_dispatch_word_with_or_without_a_body() {
     use orbital_core_base::schema::DispatchMode;
     let traits = reference(&import(TRAIT_MODES)).traits.expect("traits lowered");
-    assert_eq!(traits["NoteList"].dispatch, Some(DispatchMode::Server));
-    assert_eq!(traits["NoteForm"].dispatch, Some(DispatchMode::Server));
-    assert_eq!(traits["NoteForm"].linked_entity.as_deref(), Some("Draft"));
-    assert!(traits["NoteForm"].config.is_some());
-    assert_eq!(traits["NoteView"].dispatch, Some(DispatchMode::Client));
-    assert_eq!(traits["NoteBare"].dispatch, None);
+    assert_eq!(traits["NoteList"].0.dispatch, Some(DispatchMode::Server));
+    assert_eq!(traits["NoteForm"].0.dispatch, Some(DispatchMode::Server));
+    assert_eq!(traits["NoteForm"].0.linked_entity.as_deref(), Some("Draft"));
+    assert!(traits["NoteForm"].0.config.is_some());
+    assert_eq!(traits["NoteView"].0.dispatch, Some(DispatchMode::Client));
+    assert_eq!(traits["NoteBare"].0.dispatch, None);
 }
 
 #[test]
@@ -255,7 +267,7 @@ fn traits_block_dispatch_serializes_and_round_trips_through_format() {
     assert!(printed.contains("NoteForm -> Draft [server] {"), "{printed}");
     assert!(printed.contains("NoteView [client]"), "{printed}");
     let again = reference(&printed).traits.expect("traits");
-    assert_eq!(again["NoteView"].dispatch, Some(orbital_core_base::schema::DispatchMode::Client));
+    assert_eq!(again["NoteView"].0.dispatch, Some(orbital_core_base::schema::DispatchMode::Client));
 }
 
 #[test]

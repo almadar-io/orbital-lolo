@@ -140,10 +140,11 @@ fn call_site_type_args_pairs_lower_onto_the_reference() {
     let src = ref_source();
     let schema = parse_and_lower_str(&src).expect("parse_and_lower must succeed");
     let composer = &schema.orbitals[1];
-    let TraitReference::Reference { type_args, .. } = &composer.traits[0] else {
+    let TraitReference::Reference { binding, .. } = &composer.traits[0] else {
         panic!("expected a trait reference");
     };
-    let args = type_args
+    let args = binding
+        .type_args
         .as_ref()
         .expect("`:: v string r Booking` must lower to typeArgs pairs");
     assert_eq!(args.get("v").map(|t| t.as_str()), Some("string"));
@@ -194,11 +195,11 @@ orbital MyOrbital {
 fn alias_conformance_annotation_on_a_reference_is_unaffected() {
     let schema = parse_and_lower_str(ALIAS_CONFORMANCE_SRC)
         .expect("known alias-conformance trait must still lower");
-    let TraitReference::Reference { type_args, .. } = &schema.orbitals[0].traits[0] else {
+    let TraitReference::Reference { binding, .. } = &schema.orbitals[0].traits[0] else {
         panic!("expected a trait reference");
     };
     assert!(
-        type_args.is_none(),
+        binding.type_args.is_none(),
         "a genuine alias-conformance annotation must NOT be reinterpreted as typeArgs"
     );
 }

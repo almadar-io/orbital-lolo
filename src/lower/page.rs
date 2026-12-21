@@ -13,20 +13,9 @@ pub(crate) fn lower_page_decl(p: &Page) -> Result<PageRef, LowerError> {
                 p.traits
                     .iter()
                     .map(|name| TraitReference::Reference {
-                        dispatch: None,
-                        id: None,
                         reference: Some(name.clone()),
-                        name: None,
-                        linked_entity: None,
-                        config: None,
-                        events: None,
-                        fields: None,
-                        listens: None,
-                        emits_scope: None,
-                        event_ids: None,
-                        linked_entity_id: None,
                         ref_id: None,
-                        type_args: None,
+                        binding: TraitBinding::default(),
                     })
                     .collect(),
             )
@@ -148,20 +137,9 @@ pub(crate) fn lower_page(p: &Page) -> Result<PageRef, LowerError> {
             p.traits
                 .iter()
                 .map(|name| TraitReference::Reference {
-                    dispatch: None,
-                    id: None,
                     reference: Some(name.clone()),
-                    name: None,
-                    linked_entity: None,
-                    config: None,
-                    events: None,
-                    fields: None,
-                    listens: None,
-                    emits_scope: None,
-                    event_ids: None,
-                    linked_entity_id: None,
                     ref_id: None,
-                    type_args: None,
+                    binding: TraitBinding::default(),
                 })
                 .collect(),
         ),

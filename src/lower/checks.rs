@@ -1610,9 +1610,9 @@ pub(crate) fn check_listens_integrity(orbitals: &[CoreOrbital]) -> Result<(), Lo
                     }
                 }
                 TraitReference::Reference {
-                    name, reference, ..
+                    binding, reference, ..
                 } => {
-                    let trait_name = name.clone().or_else(|| {
+                    let trait_name = binding.name.clone().or_else(|| {
                         reference
                             .as_deref()
                             .and_then(|r| r.rsplit('.').next().map(str::to_owned))
@@ -1810,9 +1810,9 @@ pub(crate) fn check_button_transitions(orbitals: &[CoreOrbital]) -> Result<(), L
                     }
                 }
                 TraitReference::Reference {
-                    name, reference, ..
+                    binding, reference, ..
                 } => {
-                    let trait_name = name.clone().or_else(|| {
+                    let trait_name = binding.name.clone().or_else(|| {
                         reference
                             .as_deref()
                             .and_then(|r| r.rsplit('.').next().map(str::to_owned))
@@ -2207,7 +2207,7 @@ pub(crate) fn type_call_site_message_keys(
             .map(|u| (u.alias.to_string(), crate::registry::behavior_key_from_path(&u.from).to_string()))
             .collect();
         for tref in &mut orbital.traits {
-            let TraitReference::Reference { reference: Some(ref_str), config: Some(config), .. } = tref else {
+            let TraitReference::Reference { reference: Some(ref_str), binding: TraitBinding { config: Some(config), .. }, .. } = tref else {
                 continue;
             };
             let parts: Vec<&str> = ref_str.split('.').collect();
@@ -2233,7 +2233,7 @@ pub(crate) fn type_call_site_message_keys(
             continue;
         };
         for (upstream, over) in import.traits.iter_mut().flatten() {
-            let (Some(tc), Some(config)) = (beh.trait_contract(upstream), over.config.as_mut()) else {
+            let (Some(tc), Some(config)) = (beh.trait_contract(upstream), over.0.config.as_mut()) else {
                 continue;
             };
             type_message_key_knobs(config, &tc.message_keys);
@@ -2294,9 +2294,13 @@ pub(crate) fn check_behavior_contracts(
         for tref in &orbital.traits {
             let TraitReference::Reference {
                 reference: Some(ref_str),
-                linked_entity,
-                config,
-                fields: field_remap,
+                binding:
+                    TraitBinding {
+                        linked_entity,
+                        config,
+                        fields: field_remap,
+                        ..
+                    },
                 ..
             } = tref
             else {
@@ -2495,8 +2499,12 @@ pub(crate) fn type_config_wiring(
             .collect();
         for tref in orbital.traits.iter_mut() {
             let TraitReference::Reference {
-                config: Some(config),
-                name,
+                binding:
+                    TraitBinding {
+                        config: Some(config),
+                        name,
+                        ..
+                    },
                 ..
             } = tref
             else {

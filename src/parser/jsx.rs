@@ -680,12 +680,10 @@ mod tests {
             .find_map(|t| match t {
                 orbital_core_base::schema::TraitReference::Reference {
                     reference: Some(r),
-                    name,
-                    linked_entity,
-                    config,
+                    binding,
                     ..
                 } if r == "UiBadge.traits.BadgeRender" => {
-                    Some((name.clone(), linked_entity.clone(), config.clone()))
+                    Some((binding.name.clone(), binding.linked_entity.clone(), binding.config.clone()))
                 }
                 _ => None,
             })
@@ -754,13 +752,12 @@ mod tests {
             .find_map(|t| match t {
                 orbital_core_base::schema::TraitReference::Reference {
                     reference: Some(r),
-                    name: Some(n),
-                    config,
+                    binding,
                     ..
                 } if r == "Typography.traits.TypographyRender"
-                    && n.contains("InlineTypographyRender") =>
+                    && binding.name.as_deref().is_some_and(|n| n.contains("InlineTypographyRender")) =>
                 {
-                    config.clone()
+                    binding.config.clone()
                 }
                 _ => None,
             })
