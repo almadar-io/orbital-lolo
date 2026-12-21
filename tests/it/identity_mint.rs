@@ -389,7 +389,8 @@ fn reference_form_declarations_mint_local_ids_and_page_refs_resolve() {
         &mut schema,
         None,
         &std::collections::HashSet::new(),
-    );
+    )
+    .expect("the fixture stamps");
 
     let orbital = &schema.orbitals[0];
     // Both Reference-form declarations carry a local declaration id — the
@@ -438,7 +439,8 @@ fn reference_form_declarations_mint_local_ids_and_page_refs_resolve() {
         &mut restamped,
         Some(&prior),
         &std::collections::HashSet::new(),
-    );
+    )
+    .expect("the fixture restamps");
     assert_eq!(
         restamped.orbitals[0]
             .traits

@@ -221,7 +221,8 @@ fn lower_impl(
         .filter(|t| t.is_inline_synthetic)
         .map(|t| t.name.clone())
         .collect();
-    orbital_core_base::stamp::stamp_schema_identity(&mut schema, prior, &synthetic_traits);
+    orbital_core_base::stamp::stamp_schema_identity(&mut schema, prior, &synthetic_traits)
+        .map_err(|e| LowerError::Instantiate(e.to_string()))?;
     for orbital in &mut schema.orbitals {
         for reference in &mut orbital.traits {
             if let orbital_core_base::schema::TraitReference::Inline(definition) = reference {
@@ -245,8 +246,8 @@ pub fn stamp_schema_identity(
     schema: &mut OrbitalSchema,
     prior: Option<&OrbitalSchema>,
     synthetic_traits: &HashSet<String>,
-) {
-    orbital_core_base::stamp::stamp_schema_identity(schema, prior, synthetic_traits);
+) -> Result<(), orbital_core_base::schema::instantiate::InstantiateError> {
+    orbital_core_base::stamp::stamp_schema_identity(schema, prior, synthetic_traits)
 }
 
 /// The name-only lowering (pre-identity). Kept private; the public entry

@@ -959,6 +959,10 @@ pub enum LowerError {
     #[error("{0}")]
     BehaviorPackages(String),
 
+    /// A bound trait whose binding does not apply to its body, found while stamping identity.
+    #[error("a bound trait does not instantiate: {0}")]
+    Instantiate(String),
+
     /// No `almadar-std`-prefixed behavior package is installed at all
     /// (`registry::LoadError::StdNotInstalled`) — a structured variant (not
     /// folded into `BehaviorPackages`) so the CLI can map it to
