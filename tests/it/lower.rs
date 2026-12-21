@@ -2277,7 +2277,7 @@ fn mount_listens(src: &str) -> Vec<Value> {
     fn walk(v: &Value, out: &mut Vec<Value>) {
         match v {
             Value::Object(m) => {
-                if m.get("event").and_then(Value::as_str).is_some_and(|event| event == "$MOUNT" || event == "$PROC_DOWN") && m.contains_key("triggers") {
+                if m.get("event").and_then(Value::as_str).is_some_and(|event| event == "$MOUNT" || event == "$PROC_DOWN" || event == "$SESSION_FREED") && m.contains_key("triggers") {
                     out.push(v.clone());
                 }
                 m.values().for_each(|c| walk(c, out));
@@ -2322,6 +2322,13 @@ fn a_proc_down_listen_lowers_like_a_mount_listen() {
     let listens = mount_listens(&mount_listen_program("$PROC_DOWN -> RESTART"));
     assert_eq!(listens.len(), 1, "{listens:?}");
     assert_eq!(listens[0]["event"], "$PROC_DOWN", "{:?}", listens[0]);
+}
+
+#[test]
+fn a_session_freed_listen_lowers_like_a_mount_listen() {
+    let listens = mount_listens(&mount_listen_program("$SESSION_FREED -> GONE"));
+    assert_eq!(listens.len(), 1, "{listens:?}");
+    assert_eq!(listens[0]["event"], "$SESSION_FREED", "{:?}", listens[0]);
 }
 
 #[test]

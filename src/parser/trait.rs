@@ -1276,10 +1276,10 @@ impl Parser {
         let span = self.peek_span();
         if let TokenKind::Lifecycle(name) = self.peek().clone() {
             self.advance();
-            // The route mount's announcement (EXEC-SEED-7) and a monitored process's end (`$PROC_DOWN`, EXEC-CONC) are the lifecycle events a listen hears.
-            if name != "$MOUNT" && name != "$PROC_DOWN" {
+            // The route mount's announcement (EXEC-SEED-7) a monitored process's end (`$PROC_DOWN`, EXEC-CONC) and a session's end (`$SESSION_FREED`, EXEC-DIST-20) are the lifecycle events a listen hears.
+            if name != "$MOUNT" && name != "$PROC_DOWN" && name != "$SESSION_FREED" {
                 return Err(ParseError::UnexpectedToken {
-                    expected: "`$MOUNT` or `$PROC_DOWN` (the route mount's announcement and a monitored process's end are the lifecycle events a listens head names)".to_string(),
+                    expected: "`$MOUNT`, `$PROC_DOWN` or `$SESSION_FREED` (the route mount's announcement, a monitored process's end and a session's end are the lifecycle events a listens head names)".to_string(),
                     got: name,
                     span,
                 });
