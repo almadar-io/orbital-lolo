@@ -755,7 +755,11 @@ impl Behavior {
         for orbital in &schema.orbitals {
             for t in &orbital.traits {
                 let (name, contract) = match t {
-                    TraitReference::Inline(def) => (
+                    TraitReference::Inline(_) | TraitReference::Bound { .. } => {
+                        let Some(def) = t.linked() else {
+                            continue;
+                        };
+                        (
                         def.name.clone(),
                         TraitContract {
                             requires: def
@@ -773,7 +777,8 @@ impl Behavior {
                                 .map(|(k, f)| (k.clone(), f.clone()))
                                 .collect(),
                         },
-                    ),
+                        )
+                    }
                     TraitReference::Reference {
                         reference,
                         binding,

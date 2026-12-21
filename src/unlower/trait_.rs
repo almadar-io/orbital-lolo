@@ -153,6 +153,10 @@ pub(super) fn trait_reference(
             });
             Ok((tr, Vec::new()))
         }
+        TraitReference::Bound { .. } => {
+            let linked = t.linked().ok_or_else(|| UnlowerError::new("a bound trait whose binding does not instantiate"))?;
+            trait_definition(&linked)
+        }
     }
 }
 

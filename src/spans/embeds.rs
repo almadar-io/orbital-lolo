@@ -103,6 +103,7 @@ orbital TagOrbital {
                 o.traits.iter().filter_map(|t| match t {
                     orbital_core_base::schema::types::TraitReference::Inline(d) => Some(d.name.clone()),
                     orbital_core_base::schema::types::TraitReference::Reference { binding, .. } => binding.name.clone(),
+                    b @ orbital_core_base::schema::types::TraitReference::Bound { .. } => b.trait_name().map(str::to_string),
                 })
             })
             .collect();

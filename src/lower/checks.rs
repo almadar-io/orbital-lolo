@@ -1621,6 +1621,11 @@ pub(crate) fn check_listens_integrity(orbitals: &[CoreOrbital]) -> Result<(), Lo
                         reference_traits.insert((orbital.name.clone(), n));
                     }
                 }
+                TraitReference::Bound { .. } => {
+                    if let Some(n) = trait_ref.trait_name() {
+                        reference_traits.insert((orbital.name.clone(), n.to_string()));
+                    }
+                }
             }
         }
     }
@@ -1819,6 +1824,11 @@ pub(crate) fn check_button_transitions(orbitals: &[CoreOrbital]) -> Result<(), L
                     });
                     if let Some(n) = trait_name {
                         reference_traits.insert((orbital.name.clone(), n));
+                    }
+                }
+                TraitReference::Bound { .. } => {
+                    if let Some(n) = trait_ref.trait_name() {
+                        reference_traits.insert((orbital.name.clone(), n.to_string()));
                     }
                 }
             }
