@@ -756,7 +756,7 @@ impl Behavior {
             for t in &orbital.traits {
                 let (name, contract) = match t {
                     TraitReference::Inline(_) | TraitReference::Bound { .. } => {
-                        let Some(def) = t.linked() else {
+                        let Some(def) = orbital_core_eval::link::linked(t) else {
                             continue;
                         };
                         (

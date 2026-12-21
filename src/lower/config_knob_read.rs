@@ -5,7 +5,7 @@
 //! changes. Judged on the lowered orbital, before inline substitutes `@config.X`.
 //! The reads come from `OrbitalKnobReads`, the one typed reader.
 
-use orbital_core_base::schema::config_use::OrbitalKnobReads;
+use orbital_core_eval::config_use::OrbitalKnobReads;
 use orbital_core_base::schema::{Orbital, StepOwner, TraitReference};
 
 use crate::error::LowerError;

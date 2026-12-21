@@ -385,7 +385,7 @@ fn reference_form_declarations_mint_local_ids_and_page_refs_resolve() {
         }]
     });
     let mut schema: OrbitalSchema = from_json_value(&raw).expect("schema parses");
-    orbital_core_base::stamp::stamp_schema_identity(
+    orbital_core_eval::stamp::stamp_schema_identity(
         &mut schema,
         None,
         &std::collections::HashSet::new(),
@@ -435,7 +435,7 @@ fn reference_form_declarations_mint_local_ids_and_page_refs_resolve() {
     let prior = schema.clone();
     let mut restamped: OrbitalSchema =
         from_json_value(&serde_json::to_value(&schema).unwrap()).unwrap();
-    orbital_core_base::stamp::stamp_schema_identity(
+    orbital_core_eval::stamp::stamp_schema_identity(
         &mut restamped,
         Some(&prior),
         &std::collections::HashSet::new(),

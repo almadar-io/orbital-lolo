@@ -221,7 +221,7 @@ fn lower_impl(
         .filter(|t| t.is_inline_synthetic)
         .map(|t| t.name.clone())
         .collect();
-    orbital_core_base::stamp::stamp_schema_identity(&mut schema, prior, &synthetic_traits)
+    orbital_core_eval::stamp::stamp_schema_identity(&mut schema, prior, &synthetic_traits)
         .map_err(|e| LowerError::Instantiate(e.to_string()))?;
     for orbital in &mut schema.orbitals {
         for reference in &mut orbital.traits {
@@ -247,7 +247,7 @@ pub fn stamp_schema_identity(
     prior: Option<&OrbitalSchema>,
     synthetic_traits: &HashSet<String>,
 ) -> Result<(), orbital_core_base::schema::instantiate::InstantiateError> {
-    orbital_core_base::stamp::stamp_schema_identity(schema, prior, synthetic_traits)
+    orbital_core_eval::stamp::stamp_schema_identity(schema, prior, synthetic_traits)
 }
 
 /// The name-only lowering (pre-identity). Kept private; the public entry
@@ -482,7 +482,7 @@ fn lower_to_orb_names_only(
 
     // Canonicalize flat `fn` lambdas to the grouped form so the emitted/baked
     // `.orb` carries one shape (see `orbital_core::schema::normalize_fn_shapes`).
-    orbital_core_base::schema::normalize_fn_shapes(&mut schema);
+    orbital_core_eval::link::normalize_fn_shapes(&mut schema);
 
     for orbital in &schema.orbitals {
         config_knob_read::check_orbital_config_knobs_read(orbital)?;
