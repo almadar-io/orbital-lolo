@@ -132,7 +132,7 @@ impl Parser {
                     found: "end of file".to_string(),
                 });
             }
-            if self.check_ident("entity") {
+            if self.check_field_block("entity") {
                 self.advance();
                 if !matches!(self.peek(), TokenKind::LBracket) {
                     out.entity_rebind = Some(self.expect_ident()?);
@@ -156,13 +156,13 @@ impl Parser {
                     });
                 }
                 self.expect_newline_or_eof()?;
-            } else if self.check_ident("entities") {
+            } else if self.check_name_map("entities") {
                 out.entities_remap = self.parse_orbital_ref_name_map()?;
-            } else if self.check_ident("fields") {
+            } else if self.check_name_map("fields") {
                 out.fields_remap = self.parse_orbital_ref_name_map()?;
-            } else if self.check_ident("roles") {
+            } else if self.check_name_map("roles") {
                 out.roles_remap = self.parse_orbital_ref_roles_map()?;
-            } else if self.check_ident("events") {
+            } else if self.check_name_map("events") {
                 out.events_remap = self
                     .parse_orbital_ref_name_map()?
                     .into_iter()
@@ -193,7 +193,7 @@ impl Parser {
                     .into_iter()
                     .map(|(name, _)| name)
                     .collect();
-            } else if self.check_ident("config") {
+            } else if self.check_field_block("config") {
                 out.config_overrides = self.parse_config_override_block()?;
             } else if self.check_ident("extend") {
                 out.extend_fields = self.parse_orbital_ref_extend_block()?;
@@ -203,7 +203,7 @@ impl Parser {
                 out.retype_fields = self.parse_orbital_ref_extend_block()?;
             } else if self.check_ident("traits") {
                 out.trait_overrides = self.parse_orbital_ref_traits_block()?;
-            } else if self.check_ident("listens") {
+            } else if self.check_event_block("listens") {
                 for l in self.parse_listens_block()? {
                     if l.target_trait.is_none() {
                         return Err(ParseError::UnexpectedToken {

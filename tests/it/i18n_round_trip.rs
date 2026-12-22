@@ -313,3 +313,34 @@ fn control_a_localized_dispatch_word_changes_the_lowering() {
     let plain = SL_ENDPOINT_SOURCE.replace(" [odjemalec]", "");
     assert_ne!(lower_canonical(&plain), lower_canonical(SL_ENDPOINT_SOURCE));
 }
+
+const VOCABULARY_NAMES_SOURCE: &str = r#"app Srv
+orbital Srv {
+  entity Req [runtime] {
+    event : string
+    state : string
+  }
+  trait Router -> Req {
+    initial: object
+    state object {
+      INIT -> object
+        (render-ui main { type: "stack", entity: "Req" })
+    }
+  }
+}
+"#;
+
+#[test]
+fn localizer_and_parser_agree_on_name_positions() {
+    use orbital_core_base::i18n::{lang, localize_lolo::localize_lolo_source};
+
+    let name_maps = "app Srv\norbital Copy = Base.Orbital {\n  fields {\n    state: event\n  }\n  events {\n    entity: object\n  }\n}\n";
+    for l in lang::all().iter().filter(|l| l.code == "ar" || l.code == "sl") {
+        let localized = localize_lolo_source(VOCABULARY_NAMES_SOURCE, l);
+        assert!(localized.contains("{ type: \"stack\", entity: \"Req\" }"), "{}: {localized}", l.code);
+        assert_eq!(lower_canonical(&localized), lower_canonical(VOCABULARY_NAMES_SOURCE), "{}", l.code);
+
+        let maps = localize_lolo_source(name_maps, l);
+        assert!(maps.contains("state: event") && maps.contains("entity: object"), "{}: {maps}", l.code);
+    }
+}

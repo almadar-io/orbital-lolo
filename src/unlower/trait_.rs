@@ -103,21 +103,21 @@ pub(super) fn trait_reference(
         TraitReference::Inline(td) => trait_definition(td),
         TraitReference::Reference {
             reference,
-            binding:
-                orbital_core_base::schema::TraitBinding {
-                    name,
-                    linked_entity,
-                    config,
-                    events,
-                    fields,
-                    listens,
-                    emits_scope,
-                    type_args,
-                    dispatch,
-                    ..
-                },
+            binding,
             ..
         } => {
+            let orbital_core_base::schema::TraitBinding {
+                name,
+                linked_entity,
+                config,
+                events,
+                fields,
+                listens,
+                emits_scope,
+                type_args,
+                dispatch,
+                ..
+            } = &**binding;
             let reference = reference
                 .clone()
                 .ok_or_else(|| UnlowerError::new("trait reference without a ref"))?;

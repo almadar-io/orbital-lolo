@@ -269,6 +269,18 @@ pub(crate) fn check_set_value_types(
         .map(|(name, ty, _required)| (name.as_str(), ty))
         .collect();
 
+    let tick_check = SetCheck {
+        t,
+        event: "TICK",
+        entity_fields: &entity_field_types,
+        listen_payloads: &listen_payloads,
+        emit_payloads: &emit_payloads,
+        config_fields: &config_fields,
+        refinement: None,
+        aliases,
+        entity_names: &entity_names,
+    };
+
     for state in &t.states {
         for tr in &state.transitions {
             // Term-match sugar (Phase 2) expands to one guarded Transition
@@ -292,41 +304,32 @@ pub(crate) fn check_set_value_types(
             for (i, tr) in expand_term_match(tr).iter().enumerate() {
                 let refinement = refinements.get(i).and_then(Option::as_ref);
                 for effect in &tr.effects {
-                    check_set_in_expr(
-                        effect,
-                        &tr.event,
-                        t,
-                        &entity_field_types,
-                        &listen_payloads,
-                        &emit_payloads,
-                        &config_fields,
-                        &HashSet::new(),
-                        refinement,
-                        aliases,
-                        &entity_names,
-                    )?;
+                    let check = SetCheck { event: &tr.event, refinement, ..tick_check };
+                    check_set_in_expr(effect, check, &HashSet::new())?;
                 }
             }
         }
     }
     for tick in &t.ticks {
         for effect in &tick.effects {
-            check_set_in_expr(
-                effect,
-                "TICK",
-                t,
-                &entity_field_types,
-                &listen_payloads,
-                &emit_payloads,
-                &config_fields,
-                &HashSet::new(),
-                None,
-                aliases,
-                &entity_names,
-            )?;
+            check_set_in_expr(effect, tick_check, &HashSet::new())?;
         }
     }
     Ok(())
+}
+
+/// What a `set` value is judged against, within one transition or tick.
+#[derive(Clone, Copy)]
+struct SetCheck<'a> {
+    t: &'a Trait,
+    event: &'a str,
+    entity_fields: &'a HashMap<&'a str, &'a TypeExpr>,
+    listen_payloads: &'a HashMap<&'a str, &'a [EventField]>,
+    emit_payloads: &'a HashMap<&'a str, &'a [EventField]>,
+    config_fields: &'a HashMap<&'a str, &'a TypeExpr>,
+    refinement: Option<&'a ArmRefinement<'a>>,
+    aliases: &'a BTreeMap<String, TypeAliasResolved>,
+    entity_names: &'a HashSet<String>,
 }
 
 /// Recursively search for `["set", "@entity.X", <value>]` SExpressions
@@ -335,19 +338,10 @@ pub(crate) fn check_set_value_types(
 /// render-ui patterns are caught. `refinement` (Phase 3c) is the enclosing
 /// term-match arm's owner→variant refinement, `None` outside a
 /// destructuring match arm.
-#[allow(clippy::too_many_arguments)]
 fn check_set_in_expr(
     expr: &SExpression,
-    event: &str,
-    t: &Trait,
-    entity_fields: &HashMap<&str, &TypeExpr>,
-    listen_payloads: &HashMap<&str, &[EventField]>,
-    emit_payloads: &HashMap<&str, &[EventField]>,
-    config_fields: &HashMap<&str, &TypeExpr>,
+    check: SetCheck<'_>,
     let_bindings: &HashSet<String>,
-    refinement: Option<&ArmRefinement>,
-    aliases: &BTreeMap<String, TypeAliasResolved>,
-    entity_names: &HashSet<String>,
 ) -> Result<(), LowerError> {
     if let SExpression::Array(arr) = expr {
         // `(let ((name init)…) body)` — record the bound names so a later
@@ -369,32 +363,8 @@ fn check_set_in_expr(
                         }
                     }
                 }
-                check_set_in_expr(
-                    &arr[1],
-                    event,
-                    t,
-                    entity_fields,
-                    listen_payloads,
-                    emit_payloads,
-                    config_fields,
-                    let_bindings,
-                    refinement,
-                    aliases,
-                    entity_names,
-                )?;
-                return check_set_in_expr(
-                    &arr[2],
-                    event,
-                    t,
-                    entity_fields,
-                    listen_payloads,
-                    emit_payloads,
-                    config_fields,
-                    &nested,
-                    refinement,
-                    aliases,
-                    entity_names,
-                );
+                check_set_in_expr(&arr[1], check, let_bindings)?;
+                return check_set_in_expr(&arr[2], check, &nested);
             }
         }
         if arr.len() >= 3 {
@@ -409,57 +379,19 @@ fn check_set_in_expr(
                         .next()
                         .unwrap_or("");
                     if !field.is_empty() {
-                        if let Some(declared) = entity_fields.get(field) {
-                            check_one_set_value(
-                                t,
-                                field,
-                                declared,
-                                &arr[2],
-                                event,
-                                listen_payloads,
-                                emit_payloads,
-                                config_fields,
-                                entity_fields,
-                                let_bindings,
-                                refinement,
-                                aliases,
-                                entity_names,
-                            )?;
+                        if let Some(declared) = check.entity_fields.get(field) {
+                            check_one_set_value(check, field, declared, &arr[2], let_bindings)?;
                         }
                     }
                 }
             }
         }
         for item in arr {
-            check_set_in_expr(
-                item,
-                event,
-                t,
-                entity_fields,
-                listen_payloads,
-                emit_payloads,
-                config_fields,
-                let_bindings,
-                refinement,
-                aliases,
-                entity_names,
-            )?;
+            check_set_in_expr(item, check, let_bindings)?;
         }
     } else if let SExpression::Object(obj) = expr {
         for value in obj.values() {
-            check_set_in_expr(
-                value,
-                event,
-                t,
-                entity_fields,
-                listen_payloads,
-                emit_payloads,
-                config_fields,
-                let_bindings,
-                refinement,
-                aliases,
-                entity_names,
-            )?;
+            check_set_in_expr(value, check, let_bindings)?;
         }
     }
     Ok(())
@@ -470,22 +402,24 @@ fn check_set_in_expr(
 /// `LowerError::SetValueTypeMismatch`. Bindings whose source isn't
 /// declared in the trait (cross-orbital, unknown event, etc.) skip
 /// silently — those defer to L2's F3 binding resolver.
-#[allow(clippy::too_many_arguments)]
 fn check_one_set_value(
-    t: &Trait,
+    check: SetCheck<'_>,
     field: &str,
     declared: &TypeExpr,
     value: &SExpression,
-    event: &str,
-    listen_payloads: &HashMap<&str, &[EventField]>,
-    emit_payloads: &HashMap<&str, &[EventField]>,
-    config_fields: &HashMap<&str, &TypeExpr>,
-    entity_fields: &HashMap<&str, &TypeExpr>,
     let_bindings: &HashSet<String>,
-    refinement: Option<&ArmRefinement>,
-    aliases: &BTreeMap<String, TypeAliasResolved>,
-    entity_names: &HashSet<String>,
 ) -> Result<(), LowerError> {
+    let SetCheck {
+        t,
+        event,
+        entity_fields,
+        listen_payloads,
+        emit_payloads,
+        config_fields,
+        refinement,
+        aliases,
+        entity_names,
+    } = check;
     // ENUM-UNENFORCED (Gap G-LOLO-ENUM-UNENFORCED): when the field declares an
     // enum (an inline `"a" | "b"` union) and the value is a plain string
     // literal, reject a value that is not one of the declared members. Runs
@@ -499,14 +433,14 @@ fn check_one_set_value(
                 if !members.is_empty()
                     && !orbital_core_base::type_compat::enum_value_is_member(s, &members)
                 {
-                    return Err(LowerError::EnumValueNotMember {
+                    return Err(LowerError::EnumValueNotMember(Box::new(crate::error::EnumValueNotMemberDetail {
                         orbital: t.name.clone(),
                         trait_name: t.name.clone(),
                         field: field.to_string(),
                         value: s.clone().into_inner(),
                         suggestion: crate::types::closest_name(s, &members),
                         members: members.join(", "),
-                    });
+                    })));
                 }
             }
         }
@@ -561,7 +495,7 @@ fn check_one_set_value(
                             let mut names: Vec<&str> =
                                 r.fields.iter().map(|(n, _, _)| n.as_str()).collect();
                             names.sort_unstable();
-                            return Err(LowerError::MatchRefinedMemberUnknown {
+                            return Err(LowerError::MatchRefinedMemberUnknown(Box::new(crate::error::MatchRefinedMemberUnknownDetail {
                                 trait_name: t.name.clone(),
                                 scrutinee: r.scrutinee.clone(),
                                 arm: r.arm.clone(),
@@ -569,7 +503,7 @@ fn check_one_set_value(
                                 member,
                                 variant: r.variant.clone(),
                                 fields: names.join(", "),
-                            });
+                            })));
                         }
                     },
                     None => None,
@@ -633,14 +567,14 @@ fn check_one_set_value(
         if record_literal_fits(record, value, aliases, entity_names)? {
             return Ok(());
         }
-        return Err(LowerError::SetValueTypeMismatch {
+        return Err(LowerError::SetValueTypeMismatch(Box::new(crate::error::SetValueTypeMismatchDetail {
             orbital: t.name.clone(),
             trait_name: t.name.clone(),
             field: field.to_string(),
             expected_type: declared_str,
             actual_type: actual_str,
             value_source,
-        });
+        })));
     }
 
     let compatible = |declared: &str, actual: &str| {
@@ -655,14 +589,14 @@ fn check_one_set_value(
         None => compatible(&declared_str, &actual_str),
     };
     if !accepted {
-        return Err(LowerError::SetValueTypeMismatch {
+        return Err(LowerError::SetValueTypeMismatch(Box::new(crate::error::SetValueTypeMismatchDetail {
             orbital: t.name.clone(), // diagnostic context: trait carries its parent orbital name in error path
             trait_name: t.name.clone(),
             field: field.to_string(),
             expected_type: declared_str,
             actual_type: actual_str,
             value_source,
-        });
+        })));
     }
     Ok(())
 }
@@ -825,7 +759,6 @@ fn check_one_match_field(
 /// pre-existing wording exactly. Threads `seen_spellings`/`wildcard_seen`
 /// through by reference so callers can layer their own per-arm checks (a
 /// type check, here) around this one without re-deriving state.
-#[allow(clippy::too_many_arguments)]
 fn check_arm_pattern_reachable(
     trait_name: &str,
     scrutinee: &str,
@@ -919,6 +852,11 @@ fn closed_vocabulary_of(
     }
 }
 
+type UnionVariant<'a> = (String, &'a Vec<(String, TypeExpr, bool)>);
+
+/// (orbital, trait) -> (source_orbital, source_trait, event) listens.
+type TraitListens = HashMap<(String, String), HashSet<(String, String, String)>>;
+
 /// The variants of a TAGGED STRUCT UNION field type, as `(variant name,
 /// variant fields)` in declaration order — `None` for anything else (a
 /// string enum, a primitive, a primitive/mixed type union, an inline
@@ -930,7 +868,7 @@ fn closed_vocabulary_of(
 fn tagged_struct_union_variants<'a>(
     ty: &TypeExpr,
     aliases: &'a BTreeMap<String, TypeAliasResolved>,
-) -> Option<Vec<(String, &'a Vec<(String, TypeExpr, bool)>)>> {
+) -> Option<Vec<UnionVariant<'a>>> {
     match ty {
         TypeExpr::Optional(inner) => tagged_struct_union_variants(inner, aliases),
         TypeExpr::Named(n) => match aliases.get(n) {
@@ -962,7 +900,7 @@ fn tagged_struct_union_variants<'a>(
 /// `TypeExpr::StringLiteral`), and every literal must select exactly one
 /// variant. `Err(detail)` names the first violation.
 fn union_discriminant_literals(
-    variants: &[(String, &Vec<(String, TypeExpr, bool)>)],
+    variants: &[UnionVariant<'_>],
     disc: &str,
 ) -> Result<Vec<(String, String)>, String> {
     let mut out: Vec<(String, String)> = Vec::with_capacity(variants.len());
@@ -1190,7 +1128,6 @@ fn resolve_term_scrutinee_type<'a>(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn check_one_term_match(
     t: &Trait,
     event: &str,
@@ -1669,13 +1606,13 @@ pub(crate) fn check_listens_integrity(orbitals: &[CoreOrbital]) -> Result<(), Lo
                     .map(|events| events.contains(listen.event.as_str()))
                     .unwrap_or(false);
                 if !resolved {
-                    return Err(LowerError::ListenSourceUnresolved {
+                    return Err(LowerError::ListenSourceUnresolved(Box::new(crate::error::ListenSourceUnresolvedDetail {
                         origin_orbital: orbital.name.clone(),
                         origin_trait: td.name.clone(),
                         source_orbital,
                         source_trait,
                         event: listen.event.to_string(),
-                    });
+                    })));
                 }
             }
         }
@@ -1835,9 +1772,7 @@ pub(crate) fn check_button_transitions(orbitals: &[CoreOrbital]) -> Result<(), L
         }
     }
 
-    // Index (orbital, trait) -> (source_orbital, source_trait, event) listens.
-    let mut trait_listens: HashMap<(String, String), HashSet<(String, String, String)>> =
-        HashMap::new();
+    let mut trait_listens = TraitListens::new();
     for orbital in orbitals {
         for trait_ref in &orbital.traits {
             let TraitReference::Inline(td) = trait_ref else {
@@ -2109,13 +2044,13 @@ fn check_one_emit_literal(
             .map(|obj| obj.contains_key(&field.name))
             .unwrap_or(false);
         if !present {
-            return Err(LowerError::EmitPayloadMissingRequired {
+            return Err(LowerError::EmitPayloadMissingRequired(Box::new(crate::error::EmitPayloadMissingRequiredDetail {
                 orbital: orbital_name.to_string(),
                 trait_name: trait_name.to_string(),
                 event: event.to_string(),
                 field: field.name.clone(),
                 expected_type: field.field_type.clone(),
-            });
+            })));
         }
     }
 
@@ -2174,14 +2109,14 @@ fn check_one_emit_literal(
                         })
                     };
                     if !compatible {
-                        return Err(LowerError::EmitPayloadFieldTypeMismatch {
+                        return Err(LowerError::EmitPayloadFieldTypeMismatch(Box::new(crate::error::EmitPayloadFieldTypeMismatchDetail {
                             orbital: orbital_name.to_string(),
                             trait_name: trait_name.to_string(),
                             event: event.to_string(),
                             field: key.to_string(),
                             declared: expected.to_string(),
                             actual: actual.to_string(),
-                        });
+                        })));
                     }
                 }
             }
@@ -2218,7 +2153,10 @@ pub(crate) fn type_call_site_message_keys(
             .map(|u| (u.alias.to_string(), crate::registry::behavior_key_from_path(&u.from).to_string()))
             .collect();
         for tref in &mut orbital.traits {
-            let TraitReference::Reference { reference: Some(ref_str), binding: TraitBinding { config: Some(config), .. }, .. } = tref else {
+            let TraitReference::Reference { reference: Some(ref_str), binding, .. } = tref else {
+                continue;
+            };
+            let Some(config) = binding.config.as_mut() else {
                 continue;
             };
             let parts: Vec<&str> = ref_str.split('.').collect();
@@ -2306,18 +2244,13 @@ pub(crate) fn check_behavior_contracts(
         for tref in &orbital.traits {
             let TraitReference::Reference {
                 reference: Some(ref_str),
-                binding:
-                    TraitBinding {
-                        linked_entity,
-                        config,
-                        fields: field_remap,
-                        ..
-                    },
+                binding,
                 ..
             } = tref
             else {
                 continue;
             };
+            let TraitBinding { linked_entity, config, fields: field_remap, .. } = &**binding;
             // "Alias.kind.Member"
             let parts: Vec<&str> = ref_str.split('.').collect();
             if parts.len() != 3 {
@@ -2338,13 +2271,13 @@ pub(crate) fn check_behavior_contracts(
                     let Some(tc) = beh.trait_contract(member) else {
                         let mut declares: Vec<String> = beh.traits.keys().cloned().collect();
                         declares.sort();
-                        return Err(LowerError::UnknownTraitRef {
+                        return Err(LowerError::UnknownTraitRef(Box::new(crate::error::UnknownTraitRefDetail {
                             reference: ref_str.clone(),
                             member: member.to_string(),
                             behavior: key.clone(),
                             declares,
                             declared_by: contracts.trait_declarers(member, reads).map_err(contract_error)?,
-                        });
+                        })));
                     };
                     // 3.3 row-constraints (inline-entity targets only).
                     if let Some((ent, fields)) = linked_entity
@@ -2510,16 +2443,10 @@ pub(crate) fn type_config_wiring(
             })
             .collect();
         for tref in orbital.traits.iter_mut() {
-            let TraitReference::Reference {
-                binding:
-                    TraitBinding {
-                        config: Some(config),
-                        name,
-                        ..
-                    },
-                ..
-            } = tref
-            else {
+            let TraitReference::Reference { binding, .. } = tref else {
+                continue;
+            };
+            let TraitBinding { config: Some(config), name, .. } = &mut **binding else {
                 continue;
             };
             for (key, cf) in config.iter_mut().filter(|(_, cf)| cf.wired) {
@@ -2905,8 +2832,8 @@ mod emit_program_type_literal_tests {
     #[test]
     fn a_literal_missing_a_required_field_never_fills_a_program_type_slot() {
         match lower_emit(r#"{ id: "anonymous", role: "anonymous", permissions: [] }"#) {
-            Err(crate::error::LowerError::EmitPayloadFieldTypeMismatch { actual, .. }) => {
-                assert_eq!(actual, "object")
+            Err(crate::error::LowerError::EmitPayloadFieldTypeMismatch(d)) => {
+                assert_eq!(d.actual, "object")
             }
             other => panic!("expected EmitPayloadFieldTypeMismatch, got {other:?}"),
         }
@@ -2930,14 +2857,14 @@ mod emit_program_type_literal_tests {
     #[test]
     fn a_scalar_literal_never_fills_a_program_type_slot() {
         match lower_emit("5") {
-            Err(crate::error::LowerError::EmitPayloadFieldTypeMismatch { actual, .. }) => {
-                assert_eq!(actual, "number")
+            Err(crate::error::LowerError::EmitPayloadFieldTypeMismatch(d)) => {
+                assert_eq!(d.actual, "number")
             }
             other => panic!("expected EmitPayloadFieldTypeMismatch, got {other:?}"),
         }
         match lower_emit(r#""anonymous""#) {
-            Err(crate::error::LowerError::EmitPayloadFieldTypeMismatch { actual, .. }) => {
-                assert_eq!(actual, "string")
+            Err(crate::error::LowerError::EmitPayloadFieldTypeMismatch(d)) => {
+                assert_eq!(d.actual, "string")
             }
             other => panic!("expected EmitPayloadFieldTypeMismatch, got {other:?}"),
         }
@@ -2982,8 +2909,8 @@ mod emit_program_type_literal_tests {
     fn a_point_in_time_slot_never_takes_a_number() {
         for tag in ["date", "datetime", "instant", "timestamp"] {
             match lower_point_in_time(tag, "1730000000000") {
-                Err(crate::error::LowerError::EmitPayloadFieldTypeMismatch { actual, .. }) => {
-                    assert_eq!(actual, "number", "{tag}")
+                Err(crate::error::LowerError::EmitPayloadFieldTypeMismatch(d)) => {
+                    assert_eq!(d.actual, "number", "{tag}")
                 }
                 other => panic!("{tag}: expected EmitPayloadFieldTypeMismatch, got {other:?}"),
             }
@@ -3076,8 +3003,8 @@ mod set_program_type_literal_tests {
     #[test]
     fn a_scalar_literal_never_fills_a_program_typed_entity_field() {
         match lower_set("", "5") {
-            Err(crate::error::LowerError::SetValueTypeMismatch { actual_type, .. }) => {
-                assert_eq!(actual_type, "number")
+            Err(crate::error::LowerError::SetValueTypeMismatch(d)) => {
+                assert_eq!(d.actual_type, "number")
             }
             other => panic!("expected SetValueTypeMismatch, got {other:?}"),
         }
@@ -3163,7 +3090,7 @@ mod set_type_param_tests {
     fn a_type_parameter_is_checked_as_its_declared_default_and_a_control_default_of_another_type_is_refused() {
         lower_with_default("string", "\"done\"").unwrap_or_else(|e| panic!("{e:?}"));
         match lower_with_default("number", "1") {
-            Err(crate::error::LowerError::SetValueTypeMismatch { actual_type, .. }) => assert_eq!(actual_type, "number"),
+            Err(crate::error::LowerError::SetValueTypeMismatch(d)) => assert_eq!(d.actual_type, "number"),
             other => panic!("expected SetValueTypeMismatch, got {other:?}"),
         }
     }

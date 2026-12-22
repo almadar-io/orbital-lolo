@@ -115,7 +115,7 @@ pub fn resolve_named(
         binding.insert(param.clone(), TypeExpr::Named(arg.clone()));
     }
 
-    let resolved = substitute_body(&alias.body, &binding, ctx, ann_span)?;
+    let resolved = substitute_body(&alias.body, &binding)?;
     flatten_composition(resolved, ctx, ann_span)
 }
 
@@ -160,8 +160,6 @@ pub fn composed_entity_fields(
 fn substitute_body(
     body: &TypeBody,
     binding: &HashMap<String, TypeExpr>,
-    ctx: &ResolveCtx<'_>,
-    ann_span: Span,
 ) -> Result<TypeBody, TypeError> {
     match body {
         TypeBody::Enum(v) => Ok(TypeBody::Enum(v.clone())),
@@ -220,7 +218,7 @@ fn substitute_body(
         TypeBody::Composition(parts) => {
             let mut subbed = Vec::with_capacity(parts.len());
             for part in parts {
-                subbed.push(substitute_body(part, binding, ctx, ann_span)?);
+                subbed.push(substitute_body(part, binding)?);
             }
             Ok(TypeBody::Composition(subbed))
         }
@@ -272,7 +270,7 @@ fn flatten_composition(
 ) -> Result<TypeBody, TypeError> {
     match body {
         TypeBody::Composition(parts) => {
-            let flat = flatten_parts(parts, span)?;
+            let flat = flatten_parts(parts);
             // Expand leaf `Alias(Named(X))` references into the concrete body
             // of X so kind-checks + field-merges see Entity/Trait/Page bodies
             // instead of nominal aliases.
@@ -311,15 +309,15 @@ fn flatten_composition(
     }
 }
 
-fn flatten_parts(parts: Vec<TypeBody>, span: Span) -> Result<Vec<TypeBody>, TypeError> {
+fn flatten_parts(parts: Vec<TypeBody>) -> Vec<TypeBody> {
     let mut out = Vec::new();
     for p in parts {
         match p {
-            TypeBody::Composition(nested) => out.extend(flatten_parts(nested, span)?),
+            TypeBody::Composition(nested) => out.extend(flatten_parts(nested)),
             other => out.push(other),
         }
     }
-    Ok(out)
+    out
 }
 
 /// Expand any leaf `TypeBody::Alias(TypeExpr::Named(name))` in the part list

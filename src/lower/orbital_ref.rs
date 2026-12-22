@@ -73,14 +73,11 @@ fn list_pairs_to_map(
 pub(crate) fn lower_orbital_reference(
     orb: &Orbital,
     file_uses: &[UseDecl],
-    aliases: &BTreeMap<String, TypeAliasResolved>,
-    entity_names: &HashSet<String>,
-    entities: &BTreeMap<String, Vec<(String, TypeExpr, bool)>>,
-    event_aliases: &BTreeMap<String, EventTypeResolved>,
-    shared_entity_names: &HashSet<String>,
+    scope: LowerScope<'_>,
     source_map: &mut crate::source_map::LoloSourceMap,
     base: &str,
 ) -> Result<CoreOrbital, LowerError> {
+    let LowerScope { aliases, entities, entity_names, .. } = scope;
     // Dispatch in `lower_orbital` already checked `orb.reference.is_some()`.
     let reference = orb
         .reference
@@ -316,17 +313,7 @@ pub(crate) fn lower_orbital_reference(
     for (trait_index, t) in orb.traits.iter().enumerate() {
         let trait_base = format!("{base}.traits[{trait_index}]");
         traits.push(
-            lower_trait_decl(
-                t,
-                aliases,
-                entities,
-                entity_names,
-                event_aliases,
-                &no_intrinsics,
-                shared_entity_names,
-                source_map,
-                &trait_base,
-            )
+            lower_trait_decl(t, scope, &no_intrinsics, source_map, &trait_base)
             .located(t.span)?,
         );
     }

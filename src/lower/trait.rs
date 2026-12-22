@@ -188,15 +188,12 @@ fn build_nested_if(scrutinee: &SExpression, arms: &[(SExpression, SExpression)])
 /// returning the `TraitReference` shape that the core schema expects.
 pub(crate) fn lower_trait_decl(
     t: &Trait,
-    aliases: &BTreeMap<String, TypeAliasResolved>,
-    entities: &BTreeMap<String, Vec<(String, TypeExpr, bool)>>,
-    entity_names: &HashSet<String>,
-    event_aliases: &BTreeMap<String, EventTypeResolved>,
+    scope: LowerScope<'_>,
     intrinsic_fields: &HashSet<String>,
-    shared_entity_names: &HashSet<String>,
     source_map: &mut crate::source_map::LoloSourceMap,
     base: &str,
 ) -> Result<TraitReference, LowerError> {
+    let LowerScope { aliases, entities, entity_names, .. } = scope;
     check_trait_header(t)?;
     source_map.insert(base.to_string(), t.span);
     if let Some(span) = t.linked_entity_span {
@@ -208,17 +205,7 @@ pub(crate) fn lower_trait_decl(
         // there's nothing to map here.
         lower_trait_reference(t, ref_data, aliases, entity_names)
     } else {
-        let lowered = TraitReference::Inline(Arc::new(lower_trait(
-            t,
-            aliases,
-            entities,
-            entity_names,
-            event_aliases,
-            intrinsic_fields,
-            shared_entity_names,
-            source_map,
-            base,
-        )?));
+        let lowered = TraitReference::Inline(Arc::new(lower_trait(t, scope, intrinsic_fields, source_map, base)?));
         // L1 rung of the payload invariant — runs on the LOWERED trait so it
         // sees the same `PayloadField[]` the compiler will, and only judges
         // call sites this file can decide alone (see `payload_contract`).
@@ -458,7 +445,7 @@ pub(crate) fn lower_trait_reference(
             let mut flat: Vec<String> = Vec::with_capacity(1 + ann.type_args.len());
             flat.push(ann.type_name.clone());
             flat.extend(ann.type_args.iter().cloned());
-            if flat.len() % 2 != 0 {
+            if !flat.len().is_multiple_of(2) {
                 return Err(LowerError::OddTypeArgCount {
                     trait_name: t.name.clone(),
                     args: flat,
@@ -480,7 +467,7 @@ pub(crate) fn lower_trait_reference(
     Ok(TraitReference::Reference {
         reference: Some(ref_data.reference.clone()),
         ref_id: None,
-        binding: TraitBinding {
+        binding: Box::new(TraitBinding {
             dispatch: t.dispatch.map(lower_dispatch),
             name: Some(
                 ref_data
@@ -496,21 +483,18 @@ pub(crate) fn lower_trait_reference(
             emits_scope: overrides.emits_scope,
             type_args,
             ..Default::default()
-        },
+        }),
     })
 }
 
 pub(crate) fn lower_trait(
     t: &Trait,
-    aliases: &BTreeMap<String, TypeAliasResolved>,
-    entities: &BTreeMap<String, Vec<(String, TypeExpr, bool)>>,
-    entity_names: &HashSet<String>,
-    event_aliases: &BTreeMap<String, EventTypeResolved>,
+    scope: LowerScope<'_>,
     intrinsic_fields: &HashSet<String>,
-    shared_entity_names: &HashSet<String>,
     source_map: &mut crate::source_map::LoloSourceMap,
     base: &str,
 ) -> Result<TraitDefinition, LowerError> {
+    let LowerScope { aliases, entities, entity_names, event_aliases, shared_entity_names } = scope;
     // Increment 3-II: this trait's own declared type-parameter names, usable
     // directly in its `emits`/`listens`/`config` type positions.
     let trait_type_params: Vec<&str> = t.type_params.iter().map(|p| p.name.as_str()).collect();

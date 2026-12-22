@@ -510,19 +510,14 @@ impl Parser {
         let type_name = self.parse_dotted_ident()?;
         let mut type_args = Vec::new();
         // Positional args: one-identifier each, until we hit a boundary token.
-        loop {
-            match self.peek() {
-                TokenKind::Identifier(n) => {
-                    // Only consume if it genuinely looks like a type argument
-                    // (alphabetic start). This guards against accidentally
-                    // eating the next decl's keyword. Args don't end in dots,
-                    // but peek_n helps disambiguate.
-                    let name = n.clone();
-                    self.advance();
-                    type_args.push(name);
-                }
-                _ => break,
-            }
+        while let TokenKind::Identifier(n) = self.peek() {
+            // Only consume if it genuinely looks like a type argument
+            // (alphabetic start). This guards against accidentally
+            // eating the next decl's keyword. Args don't end in dots,
+            // but peek_n helps disambiguate.
+            let name = n.clone();
+            self.advance();
+            type_args.push(name);
         }
         Ok(Some(TypeAnnotation {
             type_name,

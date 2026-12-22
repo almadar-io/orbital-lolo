@@ -123,14 +123,14 @@ fn walk_pattern(
                         (expected, format!("a {actual} row"))
                     }
                 };
-                return Err(LowerError::RenderPropNotARecord {
+                return Err(LowerError::RenderPropNotARecord(Box::new(crate::error::RenderPropNotARecordDetail {
                     trait_name: trait_def.name.clone(),
                     pattern: pattern_type.clone().into_inner(),
                     prop: prop.to_string(),
                     binding: binding.clone().into_inner(),
                     expected: expected_label,
                     actual,
-                });
+                })));
             }
         }
     }

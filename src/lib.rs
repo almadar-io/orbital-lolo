@@ -11,8 +11,6 @@
 //! See `docs/Lolo_Language_Spec_v3.md` for the surface language and
 //! `docs/Lolo_Language_Spec_v3_PLAN.md` Section 6 for this crate's scope.
 
-#![allow(clippy::too_many_arguments, clippy::large_enum_variant)]
-
 // Directories under `src/` are organizational only: every module keeps its flat public path via `#[path]`.
 
 // syntax — lex and the parser's own vocabulary
@@ -101,7 +99,7 @@ pub fn parse_and_lower_str_with(
         .in_scope(|| lower_to_orb_with(&ast, options))
         .map_err(|e| LoloError::Lower {
             path: "<input>".to_string(),
-            inner: e,
+            inner: Box::new(e),
         })
 }
 
@@ -137,7 +135,7 @@ pub fn parse_and_lower_str_with_prior(
 /// The program the `.lolo` file at `path` lowers to against the installed packages: the lowering the contract check
 /// shares ([`registry::lower_live_file`]), so a behavior one resolve both checks and inlines is lowered once.
 pub fn lower_file(path: &std::path::Path, reads: &orbital_core_base::read_set::ReadRecorder) -> Result<OrbitalSchema, LoloError> {
-    let options = lower::discovered_options().map_err(|inner| LoloError::Lower { path: path.display().to_string(), inner })?;
+    let options = lower::discovered_options().map_err(|inner| LoloError::Lower { path: path.display().to_string(), inner: Box::new(inner) })?;
     registry::lower_live_file(path, &options.packages, reads)
 }
 
@@ -159,10 +157,10 @@ pub fn parse_and_lower_str_recorded(
     reads: &orbital_core_base::read_set::ReadRecorder,
 ) -> Result<(OrbitalSchema, LoloSourceMap), LoloError> {
     let ast = traced_parse(source, path)?;
-    let options = lower::LowerOptions { reads: reads.clone(), ..lower::discovered_options().map_err(|inner| LoloError::Lower { path: path.to_string(), inner })? };
+    let options = lower::LowerOptions { reads: reads.clone(), ..lower::discovered_options().map_err(|inner| LoloError::Lower { path: path.to_string(), inner: Box::new(inner) })? };
     tracing::debug_span!(target: LOLO, "lower", file = path)
         .in_scope(|| lower::lower_to_orb_with_prior_and_map_with(&ast, prior, &options))
-        .map_err(|inner| LoloError::Lower { path: path.to_string(), inner })
+        .map_err(|inner| LoloError::Lower { path: path.to_string(), inner: Box::new(inner) })
 }
 
 /// [`parse_and_lower_str_at`] additionally returning the L2 source map (see

@@ -80,9 +80,7 @@ fn source_range_until(source: &str, lines: Option<&LineStarts>, span: Span, end:
         } else {
             column += 1;
         }
-        if remaining > 0 {
-            remaining -= 1;
-        }
+        remaining = remaining.saturating_sub(1);
     }
     Some(SourceRange {
         byte_length,

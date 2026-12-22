@@ -3,6 +3,19 @@
 
 use super::*;
 
+pub(crate) struct EventAnnotations {
+    pub(crate) description: Option<String>,
+    pub(crate) synonyms: Option<String>,
+    pub(crate) tier: Option<String>,
+}
+
+pub(crate) struct ConfigAnnotations {
+    label: Option<String>,
+    description: Option<String>,
+    synonyms: Option<String>,
+    tier: Option<String>,
+}
+
 impl Parser {
     pub(crate) fn parse_trait(&mut self) -> Result<Trait, ParseError> {
         let span = self.peek_span();
@@ -85,10 +98,7 @@ impl Parser {
             }
             if !brace_form
                 && (self.at_eof()
-                    || self.check_ident("trait")
-                    || self.check_ident("page")
-                    || self.check_ident("orbital")
-                    || self.check_ident("entity"))
+                    || self.check_any(orbital_core_base::lolo_roles::TRAIT_END_HEADS))
             {
                 break;
             }
@@ -130,7 +140,7 @@ impl Parser {
                 }
                 continue;
             }
-            if self.check_ident("initial") {
+            if self.check_name_value("initial") {
                 self.advance();
                 // Optional colon: `initial: idle` and `initial idle` both parse
                 // (uniform-colon consistency — see docs/Almadar_LOLO_Audit.md).
@@ -141,13 +151,13 @@ impl Parser {
                 self.expect_newline_or_eof()?;
             } else if self.check_ident("state") {
                 states.push(self.parse_state()?);
-            } else if self.check_ident("emits") {
+            } else if self.check_event_block("emits") {
                 emits.extend(self.parse_emits_block()?);
-            } else if self.check_ident("listens") {
+            } else if self.check_event_block("listens") {
                 listens.extend(self.parse_trait_listens_block()?);
             } else if self.check_ident("ticks") {
                 ticks.extend(self.parse_ticks_block()?);
-            } else if self.check_ident("config") {
+            } else if self.check_field_block("config") {
                 config.extend(self.parse_config_block()?);
             } else if self.at_eof() {
                 break;
@@ -401,7 +411,7 @@ impl Parser {
                     found: "end of file".to_string(),
                 });
             }
-            if self.check_ident("events") {
+            if self.check_name_map("events") {
                 self.advance();
                 if matches!(self.peek(), TokenKind::Colon) {
                     self.advance();
@@ -434,7 +444,7 @@ impl Parser {
                 if matches!(self.peek(), TokenKind::Newline) {
                     self.advance();
                 }
-            } else if self.check_ident("fields") {
+            } else if self.check_name_map("fields") {
                 // `fields: { title: "dishName", ... }` or `fields { ... }` —
                 // entity-field rename map. Mirrors `events`: the inline phase
                 // rewrites `@entity.title` reads to `@entity.dishName` so a
@@ -478,7 +488,7 @@ impl Parser {
                 if matches!(self.peek(), TokenKind::Newline) {
                     self.advance();
                 }
-            } else if self.check_ident("config") {
+            } else if self.check_field_block("config") {
                 config_values.extend(self.parse_config_override_block()?);
             } else if self.check_ident("on") {
                 // Phase 9.5.H: `on EVENT { (sexpr) ... }` effects-override has
@@ -514,7 +524,7 @@ impl Parser {
                 if matches!(self.peek(), TokenKind::Newline) {
                     self.advance();
                 }
-            } else if self.check_ident("listens") {
+            } else if self.check_event_block("listens") {
                 listens.extend(self.parse_trait_listens_block()?);
             } else if self.check_ident("emitsScope") {
                 self.advance();
@@ -612,7 +622,7 @@ impl Parser {
                 if matches!(self.peek(), TokenKind::Newline) {
                     self.advance();
                 }
-                let (label, description, synonyms, tier) = self.parse_config_annotations()?;
+                let ConfigAnnotations { label, description, synonyms, tier } = self.parse_config_annotations()?;
                 ConfigField {
                     name: key,
                     type_expr,
@@ -711,17 +721,7 @@ impl Parser {
                 }
             }
             // Stop on next block keyword or end.
-            if self.at_eof()
-                || self.check_ident("state")
-                || self.check_ident("emits")
-                || self.check_ident("listens")
-                || self.check_ident("ticks")
-                || self.check_ident("config")
-                || self.check_ident("trait")
-                || self.check_ident("page")
-                || self.check_ident("entity")
-                || self.check_ident("orbital")
-                || self.check_ident("initial")
+            if self.at_eof() || self.check_any(orbital_core_base::lolo_roles::STATE_END_HEADS)
             {
                 break;
             }
@@ -1043,7 +1043,7 @@ impl Parser {
     /// Stops at the next event/`}`/non-annotation token.
     pub(crate) fn parse_event_annotations(
         &mut self,
-    ) -> Result<(Option<String>, Option<String>, Option<String>), ParseError> {
+    ) -> Result<EventAnnotations, ParseError> {
         let mut description = None;
         let mut synonyms = None;
         let mut tier = None;
@@ -1081,7 +1081,7 @@ impl Parser {
                 self.advance();
             }
         }
-        Ok((description, synonyms, tier))
+        Ok(EventAnnotations { description, synonyms, tier })
     }
 
     pub(crate) fn parse_emit_decl(&mut self) -> Result<Emit, ParseError> {
@@ -1115,7 +1115,7 @@ impl Parser {
         if matches!(self.peek(), TokenKind::Newline) {
             self.advance();
         }
-        let (description, synonyms, tier) = self.parse_event_annotations()?;
+        let EventAnnotations { description, synonyms, tier } = self.parse_event_annotations()?;
         Ok(Emit {
             event,
             scope,
@@ -1314,7 +1314,7 @@ impl Parser {
                 if matches!(self.peek(), TokenKind::Newline) {
                     self.advance();
                 }
-                let (description, synonyms, tier) = self.parse_event_annotations()?;
+                let EventAnnotations { description, synonyms, tier } = self.parse_event_annotations()?;
                 self.skip_newlines();
                 let guard = if self.check_ident("when") {
                     self.advance();
@@ -1433,7 +1433,7 @@ impl Parser {
                 if matches!(self.peek(), TokenKind::Newline) {
                     self.advance();
                 }
-                let (description, synonyms, tier) = self.parse_event_annotations()?;
+                let EventAnnotations { description, synonyms, tier } = self.parse_event_annotations()?;
                 Ok(Listen {
                     event: self.canon_event_name(first),
                     triggers: None,
@@ -1459,7 +1459,7 @@ impl Parser {
                 if matches!(self.peek(), TokenKind::Newline) {
                     self.advance();
                 }
-                let (description, synonyms, tier) = self.parse_event_annotations()?;
+                let EventAnnotations { description, synonyms, tier } = self.parse_event_annotations()?;
                 Ok(Listen {
                     event: self.canon_event_name(first),
                     triggers: None,
@@ -1860,8 +1860,12 @@ impl Parser {
                 if matches!(self.peek(), TokenKind::Newline) {
                     self.advance();
                 }
-                let (ann_label, ann_description, ann_synonyms, ann_tier) =
-                    self.parse_config_annotations()?;
+                let ConfigAnnotations {
+                    label: ann_label,
+                    description: ann_description,
+                    synonyms: ann_synonyms,
+                    tier: ann_tier,
+                } = self.parse_config_annotations()?;
                 if ann_label.is_some() {
                     label = ann_label;
                 }
@@ -1901,15 +1905,7 @@ impl Parser {
     /// and the call-site config parser (organism overrides).
     fn parse_config_annotations(
         &mut self,
-    ) -> Result<
-        (
-            Option<String>,
-            Option<String>,
-            Option<String>,
-            Option<String>,
-        ),
-        ParseError,
-    > {
+    ) -> Result<ConfigAnnotations, ParseError> {
         let mut label = None;
         let mut description = None;
         let mut synonyms = None;
@@ -1961,7 +1957,7 @@ impl Parser {
                 self.advance();
             }
         }
-        Ok((label, description, synonyms, tier))
+        Ok(ConfigAnnotations { label, description, synonyms, tier })
     }
 
     /// Scan forward from the current position looking for a `=` token before

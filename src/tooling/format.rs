@@ -2236,7 +2236,7 @@ impl Formatter {
         flags.extend(entity.retired_words.iter().map(|w| (w.word.as_str(), true)));
         self.fmt_persistence_tag(
             entity.persistence.as_ref(),
-            entity.collection.as_ref().map(|s| s.as_str()),
+            entity.collection.as_deref(),
             entity.store.as_deref(),
             &flags,
         );
@@ -2755,7 +2755,7 @@ impl Formatter {
         }
         if !listen.payload_mapping.is_empty() {
             self.output.push_str(" with ");
-            self.output.push_str("{");
+            self.output.push('{');
             self.write_newline();
             self.indent();
             for (k, v) in &listen.payload_mapping {
@@ -2932,7 +2932,7 @@ impl Formatter {
     }
 
     fn fmt_event_payload(&mut self, payload: &[EventField]) {
-        self.output.push_str("{");
+        self.output.push('{');
         self.write_newline();
         self.indent();
         for field in payload {
@@ -3149,7 +3149,7 @@ impl Formatter {
         // Reconstruct `@(...)` inline trait references from their synthesized
         // `@trait.InlineXxxN` form. This must run before the generic sigil
         // handling so the formatter preserves the original sugar.
-        if let Some(name) = s.strip_prefix("@trait.") {
+        if let Some((name, "")) = orbital_core_base::schema::trait_ref_parts(s) {
             if let Some(tr) = self.inline_traits.get(name).cloned() {
                 self.fmt_inline_trait_ref(&tr);
                 return;
@@ -3214,7 +3214,7 @@ impl Formatter {
             });
 
         if needs_multiline {
-            self.output.push_str("{");
+            self.output.push('{');
             self.write_newline();
             self.indent();
             self.fmt_trait_ref_overrides(ref_data);
@@ -3249,7 +3249,7 @@ impl Formatter {
         }
 
         // Compact form for the common config-only case.
-        self.output.push_str("{");
+        self.output.push('{');
         let mut first = true;
         if !ref_data.events.is_empty() {
             first = false;
@@ -3389,6 +3389,7 @@ impl Formatter {
     ///   - `children` that is a single object (JSX only has array children);
     ///   - an inline trait ref carrying a `listens` override, or a non-array
     ///     `children` config.
+    ///
     /// When this returns false the whole subtree stays object-literal / `@(...)`.
     fn is_jsx_renderable(&self, expr: &SExpression) -> bool {
         match expr {
@@ -4081,7 +4082,7 @@ impl Formatter {
             }
             self.output.push_str(" }");
         } else {
-            self.output.push_str("{");
+            self.output.push('{');
             self.write_newline();
             self.indent();
             for k in keys {
@@ -4294,13 +4295,13 @@ fn is_simple_value(expr: &SExpression) -> bool {
 }
 
 fn fmt_duration(ms: u64) -> String {
-    if ms % (60 * 60 * 24 * 1000) == 0 && ms > 0 {
+    if ms.is_multiple_of(60 * 60 * 24 * 1000) && ms > 0 {
         format!("{}d", ms / (60 * 60 * 24 * 1000))
-    } else if ms % (60 * 60 * 1000) == 0 && ms > 0 {
+    } else if ms.is_multiple_of(60 * 60 * 1000) && ms > 0 {
         format!("{}h", ms / (60 * 60 * 1000))
-    } else if ms % (60 * 1000) == 0 && ms > 0 {
+    } else if ms.is_multiple_of(60 * 1000) && ms > 0 {
         format!("{}m", ms / (60 * 1000))
-    } else if ms % 1000 == 0 && ms > 0 {
+    } else if ms.is_multiple_of(1000) && ms > 0 {
         format!("{}s", ms / 1000)
     } else {
         format!("{}ms", ms)

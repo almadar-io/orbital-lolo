@@ -160,17 +160,17 @@ pub(super) fn visit_alias(alias: &mut TypeAlias, visit: &mut Visit<'_>) -> Resul
         TypeBody::Alias(t) => visit(t),
         TypeBody::Entity { fields, .. } => visit_entity_fields(fields, visit),
         TypeBody::Trait { linked_entity, .. } => {
-            linked_entity.iter_mut().try_for_each(|t| visit(t))
+            linked_entity.iter_mut().try_for_each(&mut *visit)
         }
-        TypeBody::Page { trait_types, .. } => trait_types.iter_mut().try_for_each(|t| visit(t)),
+        TypeBody::Page { trait_types, .. } => trait_types.iter_mut().try_for_each(&mut *visit),
         TypeBody::Orbital {
             entity,
             trait_types,
             page_type,
         } => {
-            entity.iter_mut().try_for_each(|t| visit(t))?;
-            trait_types.iter_mut().try_for_each(|t| visit(t))?;
-            page_type.iter_mut().try_for_each(|t| visit(t))
+            entity.iter_mut().try_for_each(&mut *visit)?;
+            trait_types.iter_mut().try_for_each(&mut *visit)?;
+            page_type.iter_mut().try_for_each(&mut *visit)
         }
         TypeBody::Event { payload, .. } => visit(payload),
         _ => Ok(()),

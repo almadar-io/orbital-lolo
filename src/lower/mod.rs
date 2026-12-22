@@ -78,6 +78,16 @@ pub(crate) use type_helpers::{
     type_expr_to_string,
 };
 
+/// The names an orbital and its traits resolve against while lowering.
+#[derive(Clone, Copy)]
+pub(crate) struct LowerScope<'a> {
+    pub(crate) aliases: &'a BTreeMap<String, TypeAliasResolved>,
+    pub(crate) entities: &'a BTreeMap<String, Vec<(String, TypeExpr, bool)>>,
+    pub(crate) entity_names: &'a HashSet<String>,
+    pub(crate) event_aliases: &'a BTreeMap<String, EventTypeResolved>,
+    pub(crate) shared_entity_names: &'a HashSet<String>,
+}
+
 /// Explicit behavior-package set for a lower, bypassing filesystem discovery
 /// (`orbital_core::behavior_packages::discover`). `packages: vec![]` (the
 /// `Default`) resolves the std contracts from the embedded slice with no
@@ -395,11 +405,13 @@ fn lower_to_orb_names_only(
             lower_orbital(
                 orb,
                 &ast.uses,
-                &local_aliases,
-                &local_entities,
-                &local_entity_names,
-                &local_events,
-                &file_shared_entity_names,
+                LowerScope {
+                    aliases: &local_aliases,
+                    entities: &local_entities,
+                    entity_names: &local_entity_names,
+                    event_aliases: &local_events,
+                    shared_entity_names: &file_shared_entity_names,
+                },
                 source_map,
                 &orbital_base,
             )
@@ -1223,27 +1235,14 @@ pub(crate) fn merge_uses(
 fn lower_orbital(
     orb: &Orbital,
     file_uses: &[UseDecl],
-    aliases: &BTreeMap<String, TypeAliasResolved>,
-    entities: &BTreeMap<String, Vec<(String, TypeExpr, bool)>>,
-    entity_names: &HashSet<String>,
-    event_aliases: &BTreeMap<String, EventTypeResolved>,
-    shared_entity_names: &HashSet<String>,
+    scope: LowerScope<'_>,
     source_map: &mut crate::source_map::LoloSourceMap,
     base: &str,
 ) -> Result<CoreOrbital, LowerError> {
     if orb.reference.is_some() {
-        return orbital_ref::lower_orbital_reference(
-            orb,
-            file_uses,
-            aliases,
-            entity_names,
-            entities,
-            event_aliases,
-            shared_entity_names,
-            source_map,
-            base,
-        );
+        return orbital_ref::lower_orbital_reference(orb, file_uses, scope, source_map, base);
     }
+    let LowerScope { aliases, entities, entity_names, .. } = scope;
     source_map.insert(base.to_string(), orb.span);
     if is_spec_orbital(orb) {
         return lower_spec_orbital(orb, file_uses, aliases, entities, entity_names);
@@ -1340,17 +1339,7 @@ fn lower_orbital(
             .and_then(|n| intrinsic_by_entity.get(n))
             .unwrap_or(primary_intrinsics);
         traits.push(
-            lower_trait_decl(
-                t,
-                aliases,
-                entities,
-                entity_names,
-                event_aliases,
-                intrinsic_fields,
-                shared_entity_names,
-                source_map,
-                &trait_base,
-            )
+            lower_trait_decl(t, scope, intrinsic_fields, source_map, &trait_base)
             .located(t.span)?,
         );
     }
@@ -2324,9 +2313,9 @@ mod tests {
         let ast = parse_str(src).expect("parse");
         let result = lower_to_orb(&ast);
         match result.map_err(|e| e.innermost().clone()) {
-            Err(LowerError::EmitPayloadMissingRequired { event, field, .. }) => {
-                assert_eq!(event, "DELETED");
-                assert_eq!(field, "id");
+            Err(LowerError::EmitPayloadMissingRequired(d)) => {
+                assert_eq!(d.event, "DELETED");
+                assert_eq!(d.field, "id");
             }
             other => panic!("expected EmitPayloadMissingRequired, got {:?}", other),
         }
@@ -2382,19 +2371,13 @@ mod tests {
         let ast = parse_str(src).expect("parse");
         let result = lower_to_orb(&ast);
         match result.map_err(|e| e.innermost().clone()) {
-            Err(LowerError::EmitPayloadFieldTypeMismatch {
-                event,
-                field,
-                declared,
-                actual,
-                ..
-            }) => {
-                assert_eq!(event, "DELETED");
-                assert_eq!(field, "id");
+            Err(LowerError::EmitPayloadFieldTypeMismatch(d)) => {
+                assert_eq!(d.event, "DELETED");
+                assert_eq!(d.field, "id");
                 // Declared type may be "string" or "string!" depending on
                 // how lowering normalises required markers.
-                assert!(declared == "string" || declared == "string!");
-                assert_eq!(actual, "number");
+                assert!(d.declared == "string" || d.declared == "string!");
+                assert_eq!(d.actual, "number");
             }
             other => panic!("expected EmitPayloadFieldTypeMismatch, got {:?}", other),
         }
@@ -2446,8 +2429,8 @@ mod tests {
         "#;
         let ast = parse_str(src).expect("parse");
         match lower_to_orb(&ast).map_err(|e| e.innermost().clone()) {
-            Err(LowerError::EmitPayloadFieldTypeMismatch { actual, .. }) => {
-                assert_eq!(actual, "number")
+            Err(LowerError::EmitPayloadFieldTypeMismatch(d)) => {
+                assert_eq!(d.actual, "number")
             }
             other => panic!("expected EmitPayloadFieldTypeMismatch, got {:?}", other),
         }
@@ -2537,17 +2520,11 @@ mod tests {
         let ast = parse_str(src).expect("parse");
         let result = lower_to_orb(&ast);
         match result.map_err(|e| e.innermost().clone()) {
-            Err(LowerError::SetValueTypeMismatch {
-                field,
-                expected_type,
-                actual_type,
-                value_source,
-                ..
-            }) => {
-                assert_eq!(field, "title");
-                assert_eq!(expected_type, "string");
-                assert_eq!(actual_type, "number");
-                assert_eq!(value_source, "literal");
+            Err(LowerError::SetValueTypeMismatch(d)) => {
+                assert_eq!(d.field, "title");
+                assert_eq!(d.expected_type, "string");
+                assert_eq!(d.actual_type, "number");
+                assert_eq!(d.value_source, "literal");
             }
             other => panic!("expected SetValueTypeMismatch, got {:?}", other),
         }
@@ -2578,13 +2555,9 @@ mod tests {
         assert!(lower_to_orb(&ast).is_ok(), "a cast makes a CallKey");
         let ast = parse_str(&src("\"search\"")).expect("parse");
         match lower_to_orb(&ast).map_err(|e| e.innermost().clone()) {
-            Err(LowerError::SetValueTypeMismatch {
-                expected_type,
-                actual_type,
-                ..
-            }) => {
-                assert_eq!(expected_type, "CallKey");
-                assert_eq!(actual_type, "string");
+            Err(LowerError::SetValueTypeMismatch(d)) => {
+                assert_eq!(d.expected_type, "CallKey");
+                assert_eq!(d.actual_type, "string");
             }
             other => panic!("expected SetValueTypeMismatch, got {:?}", other),
         }
@@ -2623,8 +2596,8 @@ mod tests {
         }
         let ast = parse_str(&src("true")).expect("parse");
         match lower_to_orb(&ast).map_err(|e| e.innermost().clone()) {
-            Err(LowerError::SetValueTypeMismatch { actual_type, .. }) => {
-                assert_eq!(actual_type, "boolean")
+            Err(LowerError::SetValueTypeMismatch(d)) => {
+                assert_eq!(d.actual_type, "boolean")
             }
             other => panic!("expected SetValueTypeMismatch, got {:?}", other),
         }
@@ -2794,15 +2767,10 @@ mod tests {
         "#;
         let ast = parse_str(src).expect("parse");
         match lower_to_orb(&ast).map_err(|e| e.innermost().clone()) {
-            Err(LowerError::EnumValueNotMember {
-                field,
-                value,
-                suggestion,
-                ..
-            }) => {
-                assert_eq!(field, "status");
-                assert_eq!(value, "pendng");
-                assert_eq!(suggestion.as_deref(), Some("pending"));
+            Err(LowerError::EnumValueNotMember(d)) => {
+                assert_eq!(d.field, "status");
+                assert_eq!(d.value, "pendng");
+                assert_eq!(d.suggestion.as_deref(), Some("pending"));
             }
             other => panic!("expected EnumValueNotMember, got {:?}", other),
         }
@@ -2889,17 +2857,11 @@ mod tests {
         let ast = parse_str(src).expect("parse");
         let result = lower_to_orb(&ast);
         match result.map_err(|e| e.innermost().clone()) {
-            Err(LowerError::SetValueTypeMismatch {
-                field,
-                expected_type,
-                actual_type,
-                value_source,
-                ..
-            }) => {
-                assert_eq!(field, "count");
-                assert_eq!(expected_type, "number");
-                assert_eq!(actual_type, "string");
-                assert_eq!(value_source, "@payload.count");
+            Err(LowerError::SetValueTypeMismatch(d)) => {
+                assert_eq!(d.field, "count");
+                assert_eq!(d.expected_type, "number");
+                assert_eq!(d.actual_type, "string");
+                assert_eq!(d.value_source, "@payload.count");
             }
             other => panic!("expected SetValueTypeMismatch, got {:?}", other),
         }

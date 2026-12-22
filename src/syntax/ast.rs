@@ -87,7 +87,7 @@ pub struct AppHeader {
 #[derive(Debug, Clone, PartialEq)]
 pub enum ThemeDecl {
     Reference(String),
-    Inline(InlineTheme),
+    Inline(Box<InlineTheme>),
 }
 
 /// Inline theme definition — the `.lolo` surface of `ThemeDefinition`.
