@@ -130,7 +130,7 @@ impl Parser {
                 }
                 continue;
             }
-            if self.check_ident("initial") {
+            if self.check_name_value("initial") {
                 self.advance();
                 // Optional colon: `initial: idle` and `initial idle` both parse
                 // (uniform-colon consistency — see docs/Almadar_LOLO_Audit.md).
@@ -401,7 +401,7 @@ impl Parser {
                     found: "end of file".to_string(),
                 });
             }
-            if self.check_ident("events") {
+            if self.check_name_map("events") {
                 self.advance();
                 if matches!(self.peek(), TokenKind::Colon) {
                     self.advance();
@@ -434,7 +434,7 @@ impl Parser {
                 if matches!(self.peek(), TokenKind::Newline) {
                     self.advance();
                 }
-            } else if self.check_ident("fields") {
+            } else if self.check_name_map("fields") {
                 // `fields: { title: "dishName", ... }` or `fields { ... }` —
                 // entity-field rename map. Mirrors `events`: the inline phase
                 // rewrites `@entity.title` reads to `@entity.dishName` so a

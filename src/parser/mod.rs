@@ -645,6 +645,22 @@ impl Parser {
         }
     }
 
+    pub(crate) fn check_name_map(&self, head: &str) -> bool {
+        debug_assert!(
+            orbital_core_base::lolo_roles::NAME_MAP_HEADS.contains(&head),
+            "`{head}` opens a name map: add it to lolo_roles::NAME_MAP_HEADS"
+        );
+        self.check_ident(head)
+    }
+
+    pub(crate) fn check_name_value(&self, head: &str) -> bool {
+        debug_assert!(
+            orbital_core_base::lolo_roles::NAME_VALUE_HEADS.contains(&head),
+            "`{head}` takes an author name: add it to lolo_roles::NAME_VALUE_HEADS"
+        );
+        self.check_ident(head)
+    }
+
     pub(crate) fn expect_kind(&mut self, kind: &TokenKind, label: &str) -> Result<(), ParseError> {
         if std::mem::discriminant(self.peek()) == std::mem::discriminant(kind) {
             self.advance();

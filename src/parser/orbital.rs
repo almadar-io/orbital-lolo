@@ -156,13 +156,13 @@ impl Parser {
                     });
                 }
                 self.expect_newline_or_eof()?;
-            } else if self.check_ident("entities") {
+            } else if self.check_name_map("entities") {
                 out.entities_remap = self.parse_orbital_ref_name_map()?;
-            } else if self.check_ident("fields") {
+            } else if self.check_name_map("fields") {
                 out.fields_remap = self.parse_orbital_ref_name_map()?;
-            } else if self.check_ident("roles") {
+            } else if self.check_name_map("roles") {
                 out.roles_remap = self.parse_orbital_ref_roles_map()?;
-            } else if self.check_ident("events") {
+            } else if self.check_name_map("events") {
                 out.events_remap = self
                     .parse_orbital_ref_name_map()?
                     .into_iter()

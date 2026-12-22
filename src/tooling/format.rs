@@ -3149,7 +3149,7 @@ impl Formatter {
         // Reconstruct `@(...)` inline trait references from their synthesized
         // `@trait.InlineXxxN` form. This must run before the generic sigil
         // handling so the formatter preserves the original sugar.
-        if let Some(name) = s.strip_prefix("@trait.") {
+        if let Some((name, "")) = orbital_core_base::schema::trait_ref_parts(s) {
             if let Some(tr) = self.inline_traits.get(name).cloned() {
                 self.fmt_inline_trait_ref(&tr);
                 return;
