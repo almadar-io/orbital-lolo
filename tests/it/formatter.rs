@@ -1663,6 +1663,20 @@ fn a_knob_default_prints_as_the_lolo_a_call_site_writes() {
 }
 
 #[test]
+fn a_zero_literal_lowers_and_prints_without_a_sign() {
+    let program = |n: &str| format!("orbital O {{\n  entity E [runtime] {{\n    id : string!\n    x : number\n  }}\n  trait T -> E {{\n    initial: idle\n    state idle {{\n      INIT -> idle\n        (set @entity.x {n})\n    }}\n  }}\n  page \"/t\" -> T\n}}\n");
+    let lowered = |n: &str| canonicalize(serde_json::to_value(parse_and_lower_str(&program(n)).expect("lowers")).unwrap()).to_string();
+    let printed = |n: &str| format_program(&parse_str(&program(n)).expect("parses"));
+    for signed in ["-0", "-0.0"] {
+        assert_eq!(lowered(signed), lowered("0"), "{signed}");
+        assert_eq!(printed(signed), printed("0"), "{signed}");
+    }
+    for negative in ["-1", "-0.5"] {
+        assert!(printed(negative).contains(&format!("(set @entity.x {negative})")), "control: {}", printed(negative));
+    }
+}
+
+#[test]
 fn edge_a_list_and_a_record_default_print_whole_and_lower_again() {
     let list = orbital_lolo::format_value(&knob_value(serde_json::json!(["en", "ar"])));
     let record = orbital_lolo::format_value(&knob_value(serde_json::json!({ "label": "Home", "href": "/" })));
