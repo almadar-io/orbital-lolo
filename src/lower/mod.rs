@@ -78,6 +78,16 @@ pub(crate) use type_helpers::{
     type_expr_to_string,
 };
 
+/// The names an orbital and its traits resolve against while lowering.
+#[derive(Clone, Copy)]
+pub(crate) struct LowerScope<'a> {
+    pub(crate) aliases: &'a BTreeMap<String, TypeAliasResolved>,
+    pub(crate) entities: &'a BTreeMap<String, Vec<(String, TypeExpr, bool)>>,
+    pub(crate) entity_names: &'a HashSet<String>,
+    pub(crate) event_aliases: &'a BTreeMap<String, EventTypeResolved>,
+    pub(crate) shared_entity_names: &'a HashSet<String>,
+}
+
 /// Explicit behavior-package set for a lower, bypassing filesystem discovery
 /// (`orbital_core::behavior_packages::discover`). `packages: vec![]` (the
 /// `Default`) resolves the std contracts from the embedded slice with no
@@ -395,11 +405,13 @@ fn lower_to_orb_names_only(
             lower_orbital(
                 orb,
                 &ast.uses,
-                &local_aliases,
-                &local_entities,
-                &local_entity_names,
-                &local_events,
-                &file_shared_entity_names,
+                LowerScope {
+                    aliases: &local_aliases,
+                    entities: &local_entities,
+                    entity_names: &local_entity_names,
+                    event_aliases: &local_events,
+                    shared_entity_names: &file_shared_entity_names,
+                },
                 source_map,
                 &orbital_base,
             )
@@ -1223,27 +1235,14 @@ pub(crate) fn merge_uses(
 fn lower_orbital(
     orb: &Orbital,
     file_uses: &[UseDecl],
-    aliases: &BTreeMap<String, TypeAliasResolved>,
-    entities: &BTreeMap<String, Vec<(String, TypeExpr, bool)>>,
-    entity_names: &HashSet<String>,
-    event_aliases: &BTreeMap<String, EventTypeResolved>,
-    shared_entity_names: &HashSet<String>,
+    scope: LowerScope<'_>,
     source_map: &mut crate::source_map::LoloSourceMap,
     base: &str,
 ) -> Result<CoreOrbital, LowerError> {
     if orb.reference.is_some() {
-        return orbital_ref::lower_orbital_reference(
-            orb,
-            file_uses,
-            aliases,
-            entity_names,
-            entities,
-            event_aliases,
-            shared_entity_names,
-            source_map,
-            base,
-        );
+        return orbital_ref::lower_orbital_reference(orb, file_uses, scope, source_map, base);
     }
+    let LowerScope { aliases, entities, entity_names, .. } = scope;
     source_map.insert(base.to_string(), orb.span);
     if is_spec_orbital(orb) {
         return lower_spec_orbital(orb, file_uses, aliases, entities, entity_names);
@@ -1340,17 +1339,7 @@ fn lower_orbital(
             .and_then(|n| intrinsic_by_entity.get(n))
             .unwrap_or(primary_intrinsics);
         traits.push(
-            lower_trait_decl(
-                t,
-                aliases,
-                entities,
-                entity_names,
-                event_aliases,
-                intrinsic_fields,
-                shared_entity_names,
-                source_map,
-                &trait_base,
-            )
+            lower_trait_decl(t, scope, intrinsic_fields, source_map, &trait_base)
             .located(t.span)?,
         );
     }

@@ -661,6 +661,26 @@ impl Parser {
         self.check_ident(head)
     }
 
+    pub(crate) fn check_field_block(&self, head: &str) -> bool {
+        debug_assert!(
+            orbital_core_base::lolo_roles::FIELD_BLOCK_HEADS.contains(&head),
+            "`{head}` opens a field block: add it to lolo_roles::FIELD_BLOCK_HEADS"
+        );
+        self.check_ident(head)
+    }
+
+    pub(crate) fn check_event_block(&self, head: &str) -> bool {
+        debug_assert!(
+            orbital_core_base::lolo_roles::EVENT_BLOCK_HEADS.contains(&head),
+            "`{head}` opens an event block: add it to lolo_roles::EVENT_BLOCK_HEADS"
+        );
+        self.check_ident(head)
+    }
+
+    pub(crate) fn check_any(&self, heads: &[&str]) -> bool {
+        heads.iter().any(|head| self.check_ident(head))
+    }
+
     pub(crate) fn expect_kind(&mut self, kind: &TokenKind, label: &str) -> Result<(), ParseError> {
         if std::mem::discriminant(self.peek()) == std::mem::discriminant(kind) {
             self.advance();
@@ -716,7 +736,7 @@ impl Parser {
             if self.at_eof() {
                 break;
             }
-            if self.check_ident("type") {
+            if self.check_field_block("type") {
                 type_aliases.push(self.parse_type_alias()?);
             } else if self.check_ident("uses") {
                 // File-scoped `uses` (orbital-import Stage A) — legal above
@@ -862,7 +882,7 @@ impl Parser {
         // `@config.<knob>`. Uses the DECLARATION grammar (`key : type =
         // default @annotations`), same as a trait's own `config {}`.
         self.skip_newlines();
-        let config = if self.check_ident("config") {
+        let config = if self.check_field_block("config") {
             self.parse_config_block()?
         } else {
             Vec::new()
@@ -1313,7 +1333,7 @@ impl Parser {
                 break;
             }
             if !brace_form
-                && (self.at_eof() || self.check_ident("orbital") || self.check_ident("app"))
+                && (self.at_eof() || self.check_any(orbital_core_base::lolo_roles::ORBITAL_END_HEADS))
             {
                 break;
             }
@@ -1334,9 +1354,9 @@ impl Parser {
                     }
                     expects.push(decl);
                 }
-            } else if self.check_ident("type") {
+            } else if self.check_field_block("type") {
                 type_aliases.push(self.parse_type_alias()?);
-            } else if self.check_ident("entity") {
+            } else if self.check_field_block("entity") {
                 // First declaration is the primary entity; later ones lower
                 // into `auxiliary_entities` (never silently replace).
                 let parsed = self.parse_entity()?;
@@ -1351,7 +1371,7 @@ impl Parser {
                 pages.push(self.parse_page()?);
             } else if self.check_ident("theme") {
                 theme = Some(self.parse_orbital_theme()?);
-            } else if self.check_ident("config") {
+            } else if self.check_field_block("config") {
                 // Orbital's own declared `config { ... }` block
                 // (orbital-import Stage A, `Orbital.config`) — knobs THIS
                 // orbital publishes, forwarded by its traits via
@@ -1770,7 +1790,7 @@ impl Parser {
         let config = if matches!(self.peek(), TokenKind::LBrace) {
             self.advance();
             self.skip_newlines();
-            let entries = if self.check_ident("config") {
+            let entries = if self.check_field_block("config") {
                 self.parse_config_override_block()?
             } else {
                 Vec::new()
@@ -1802,7 +1822,7 @@ impl Parser {
     fn parse_expects_decls(&mut self) -> Result<Vec<ExpectsDecl>, ParseError> {
         let span = self.peek_span();
         self.expect_keyword("expects")?;
-        let kinds = if self.check_ident("entity") {
+        let kinds = if self.check_field_block("entity") {
             self.advance();
             let name = if matches!(self.peek(), TokenKind::Identifier(_)) {
                 Some(self.expect_ident()?)
@@ -1877,7 +1897,7 @@ impl Parser {
                     })
                 }
             }
-        } else if self.check_ident("config") {
+        } else if self.check_field_block("config") {
             self.parse_expects_config()?
         } else if self.check_ident("identity") {
             let at = self.peek_span();
@@ -2010,7 +2030,7 @@ impl Parser {
                 self.advance();
                 break;
             }
-            if self.check_ident("emits") {
+            if self.check_event_block("emits") {
                 for (event, payload) in self.parse_expects_emits()? {
                     out.push(ExpectsKind::Event {
                         trait_name: trait_name.to_string(),
@@ -2449,29 +2469,7 @@ pub(crate) fn type_body_contains_match(b: &TypeBody) -> bool {
 }
 
 pub(crate) fn is_block_keyword(name: &str) -> bool {
-    matches!(
-        name,
-        "app"
-            | "orbital"
-            | "uses"
-            | "expects"
-            | "entity"
-            | "type"
-            | "trait"
-            | "state"
-            | "page"
-            | "emits"
-            | "listens"
-            | "ticks"
-            | "config"
-            | "initial"
-            | "from"
-            | "to"
-            | "for"
-            | "when"
-            | "with"
-            | "every"
-    )
+    orbital_core_base::lolo_roles::BLOCK_KEYWORDS.contains(&name)
 }
 
 pub(crate) fn is_event_name(name: &str) -> bool {

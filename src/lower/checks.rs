@@ -269,6 +269,18 @@ pub(crate) fn check_set_value_types(
         .map(|(name, ty, _required)| (name.as_str(), ty))
         .collect();
 
+    let tick_check = SetCheck {
+        t,
+        event: "TICK",
+        entity_fields: &entity_field_types,
+        listen_payloads: &listen_payloads,
+        emit_payloads: &emit_payloads,
+        config_fields: &config_fields,
+        refinement: None,
+        aliases,
+        entity_names: &entity_names,
+    };
+
     for state in &t.states {
         for tr in &state.transitions {
             // Term-match sugar (Phase 2) expands to one guarded Transition
@@ -292,41 +304,32 @@ pub(crate) fn check_set_value_types(
             for (i, tr) in expand_term_match(tr).iter().enumerate() {
                 let refinement = refinements.get(i).and_then(Option::as_ref);
                 for effect in &tr.effects {
-                    check_set_in_expr(
-                        effect,
-                        &tr.event,
-                        t,
-                        &entity_field_types,
-                        &listen_payloads,
-                        &emit_payloads,
-                        &config_fields,
-                        &HashSet::new(),
-                        refinement,
-                        aliases,
-                        &entity_names,
-                    )?;
+                    let check = SetCheck { event: &tr.event, refinement, ..tick_check };
+                    check_set_in_expr(effect, check, &HashSet::new())?;
                 }
             }
         }
     }
     for tick in &t.ticks {
         for effect in &tick.effects {
-            check_set_in_expr(
-                effect,
-                "TICK",
-                t,
-                &entity_field_types,
-                &listen_payloads,
-                &emit_payloads,
-                &config_fields,
-                &HashSet::new(),
-                None,
-                aliases,
-                &entity_names,
-            )?;
+            check_set_in_expr(effect, tick_check, &HashSet::new())?;
         }
     }
     Ok(())
+}
+
+/// What a `set` value is judged against, within one transition or tick.
+#[derive(Clone, Copy)]
+struct SetCheck<'a> {
+    t: &'a Trait,
+    event: &'a str,
+    entity_fields: &'a HashMap<&'a str, &'a TypeExpr>,
+    listen_payloads: &'a HashMap<&'a str, &'a [EventField]>,
+    emit_payloads: &'a HashMap<&'a str, &'a [EventField]>,
+    config_fields: &'a HashMap<&'a str, &'a TypeExpr>,
+    refinement: Option<&'a ArmRefinement<'a>>,
+    aliases: &'a BTreeMap<String, TypeAliasResolved>,
+    entity_names: &'a HashSet<String>,
 }
 
 /// Recursively search for `["set", "@entity.X", <value>]` SExpressions
@@ -335,19 +338,10 @@ pub(crate) fn check_set_value_types(
 /// render-ui patterns are caught. `refinement` (Phase 3c) is the enclosing
 /// term-match arm's owner→variant refinement, `None` outside a
 /// destructuring match arm.
-#[allow(clippy::too_many_arguments)]
 fn check_set_in_expr(
     expr: &SExpression,
-    event: &str,
-    t: &Trait,
-    entity_fields: &HashMap<&str, &TypeExpr>,
-    listen_payloads: &HashMap<&str, &[EventField]>,
-    emit_payloads: &HashMap<&str, &[EventField]>,
-    config_fields: &HashMap<&str, &TypeExpr>,
+    check: SetCheck<'_>,
     let_bindings: &HashSet<String>,
-    refinement: Option<&ArmRefinement>,
-    aliases: &BTreeMap<String, TypeAliasResolved>,
-    entity_names: &HashSet<String>,
 ) -> Result<(), LowerError> {
     if let SExpression::Array(arr) = expr {
         // `(let ((name init)…) body)` — record the bound names so a later
@@ -369,32 +363,8 @@ fn check_set_in_expr(
                         }
                     }
                 }
-                check_set_in_expr(
-                    &arr[1],
-                    event,
-                    t,
-                    entity_fields,
-                    listen_payloads,
-                    emit_payloads,
-                    config_fields,
-                    let_bindings,
-                    refinement,
-                    aliases,
-                    entity_names,
-                )?;
-                return check_set_in_expr(
-                    &arr[2],
-                    event,
-                    t,
-                    entity_fields,
-                    listen_payloads,
-                    emit_payloads,
-                    config_fields,
-                    &nested,
-                    refinement,
-                    aliases,
-                    entity_names,
-                );
+                check_set_in_expr(&arr[1], check, let_bindings)?;
+                return check_set_in_expr(&arr[2], check, &nested);
             }
         }
         if arr.len() >= 3 {
@@ -409,57 +379,19 @@ fn check_set_in_expr(
                         .next()
                         .unwrap_or("");
                     if !field.is_empty() {
-                        if let Some(declared) = entity_fields.get(field) {
-                            check_one_set_value(
-                                t,
-                                field,
-                                declared,
-                                &arr[2],
-                                event,
-                                listen_payloads,
-                                emit_payloads,
-                                config_fields,
-                                entity_fields,
-                                let_bindings,
-                                refinement,
-                                aliases,
-                                entity_names,
-                            )?;
+                        if let Some(declared) = check.entity_fields.get(field) {
+                            check_one_set_value(check, field, declared, &arr[2], let_bindings)?;
                         }
                     }
                 }
             }
         }
         for item in arr {
-            check_set_in_expr(
-                item,
-                event,
-                t,
-                entity_fields,
-                listen_payloads,
-                emit_payloads,
-                config_fields,
-                let_bindings,
-                refinement,
-                aliases,
-                entity_names,
-            )?;
+            check_set_in_expr(item, check, let_bindings)?;
         }
     } else if let SExpression::Object(obj) = expr {
         for value in obj.values() {
-            check_set_in_expr(
-                value,
-                event,
-                t,
-                entity_fields,
-                listen_payloads,
-                emit_payloads,
-                config_fields,
-                let_bindings,
-                refinement,
-                aliases,
-                entity_names,
-            )?;
+            check_set_in_expr(value, check, let_bindings)?;
         }
     }
     Ok(())
@@ -470,22 +402,24 @@ fn check_set_in_expr(
 /// `LowerError::SetValueTypeMismatch`. Bindings whose source isn't
 /// declared in the trait (cross-orbital, unknown event, etc.) skip
 /// silently — those defer to L2's F3 binding resolver.
-#[allow(clippy::too_many_arguments)]
 fn check_one_set_value(
-    t: &Trait,
+    check: SetCheck<'_>,
     field: &str,
     declared: &TypeExpr,
     value: &SExpression,
-    event: &str,
-    listen_payloads: &HashMap<&str, &[EventField]>,
-    emit_payloads: &HashMap<&str, &[EventField]>,
-    config_fields: &HashMap<&str, &TypeExpr>,
-    entity_fields: &HashMap<&str, &TypeExpr>,
     let_bindings: &HashSet<String>,
-    refinement: Option<&ArmRefinement>,
-    aliases: &BTreeMap<String, TypeAliasResolved>,
-    entity_names: &HashSet<String>,
 ) -> Result<(), LowerError> {
+    let SetCheck {
+        t,
+        event,
+        entity_fields,
+        listen_payloads,
+        emit_payloads,
+        config_fields,
+        refinement,
+        aliases,
+        entity_names,
+    } = check;
     // ENUM-UNENFORCED (Gap G-LOLO-ENUM-UNENFORCED): when the field declares an
     // enum (an inline `"a" | "b"` union) and the value is a plain string
     // literal, reject a value that is not one of the declared members. Runs
@@ -825,7 +759,6 @@ fn check_one_match_field(
 /// pre-existing wording exactly. Threads `seen_spellings`/`wildcard_seen`
 /// through by reference so callers can layer their own per-arm checks (a
 /// type check, here) around this one without re-deriving state.
-#[allow(clippy::too_many_arguments)]
 fn check_arm_pattern_reachable(
     trait_name: &str,
     scrutinee: &str,
@@ -1190,7 +1123,6 @@ fn resolve_term_scrutinee_type<'a>(
     }
 }
 
-#[allow(clippy::too_many_arguments)]
 fn check_one_term_match(
     t: &Trait,
     event: &str,

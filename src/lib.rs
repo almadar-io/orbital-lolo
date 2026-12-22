@@ -11,7 +11,7 @@
 //! See `docs/Lolo_Language_Spec_v3.md` for the surface language and
 //! `docs/Lolo_Language_Spec_v3_PLAN.md` Section 6 for this crate's scope.
 
-#![allow(clippy::too_many_arguments, clippy::large_enum_variant)]
+#![allow(clippy::large_enum_variant)]
 
 // Directories under `src/` are organizational only: every module keeps its flat public path via `#[path]`.
 

@@ -85,10 +85,7 @@ impl Parser {
             }
             if !brace_form
                 && (self.at_eof()
-                    || self.check_ident("trait")
-                    || self.check_ident("page")
-                    || self.check_ident("orbital")
-                    || self.check_ident("entity"))
+                    || self.check_any(orbital_core_base::lolo_roles::TRAIT_END_HEADS))
             {
                 break;
             }
@@ -141,13 +138,13 @@ impl Parser {
                 self.expect_newline_or_eof()?;
             } else if self.check_ident("state") {
                 states.push(self.parse_state()?);
-            } else if self.check_ident("emits") {
+            } else if self.check_event_block("emits") {
                 emits.extend(self.parse_emits_block()?);
-            } else if self.check_ident("listens") {
+            } else if self.check_event_block("listens") {
                 listens.extend(self.parse_trait_listens_block()?);
             } else if self.check_ident("ticks") {
                 ticks.extend(self.parse_ticks_block()?);
-            } else if self.check_ident("config") {
+            } else if self.check_field_block("config") {
                 config.extend(self.parse_config_block()?);
             } else if self.at_eof() {
                 break;
@@ -478,7 +475,7 @@ impl Parser {
                 if matches!(self.peek(), TokenKind::Newline) {
                     self.advance();
                 }
-            } else if self.check_ident("config") {
+            } else if self.check_field_block("config") {
                 config_values.extend(self.parse_config_override_block()?);
             } else if self.check_ident("on") {
                 // Phase 9.5.H: `on EVENT { (sexpr) ... }` effects-override has
@@ -514,7 +511,7 @@ impl Parser {
                 if matches!(self.peek(), TokenKind::Newline) {
                     self.advance();
                 }
-            } else if self.check_ident("listens") {
+            } else if self.check_event_block("listens") {
                 listens.extend(self.parse_trait_listens_block()?);
             } else if self.check_ident("emitsScope") {
                 self.advance();
@@ -711,17 +708,7 @@ impl Parser {
                 }
             }
             // Stop on next block keyword or end.
-            if self.at_eof()
-                || self.check_ident("state")
-                || self.check_ident("emits")
-                || self.check_ident("listens")
-                || self.check_ident("ticks")
-                || self.check_ident("config")
-                || self.check_ident("trait")
-                || self.check_ident("page")
-                || self.check_ident("entity")
-                || self.check_ident("orbital")
-                || self.check_ident("initial")
+            if self.at_eof() || self.check_any(orbital_core_base::lolo_roles::STATE_END_HEADS)
             {
                 break;
             }

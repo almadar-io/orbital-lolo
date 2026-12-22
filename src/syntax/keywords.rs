@@ -504,8 +504,21 @@ mod tests {
 
     #[test]
     fn shared_position_heads_are_parser_words() {
-        use orbital_core_base::lolo_roles::{EVENT_BLOCK_HEADS, NAME_INTRODUCING, NAME_MAP_HEADS, NAME_VALUE_HEADS};
-        for head in [EVENT_BLOCK_HEADS, NAME_INTRODUCING, NAME_MAP_HEADS, NAME_VALUE_HEADS].concat() {
+        use orbital_core_base::lolo_roles::{
+            BLOCK_KEYWORDS, EVENT_BLOCK_HEADS, NAME_INTRODUCING, NAME_MAP_HEADS, NAME_VALUE_HEADS,
+            ORBITAL_END_HEADS, STATE_END_HEADS, TRAIT_END_HEADS,
+        };
+        let sets = [
+            BLOCK_KEYWORDS,
+            EVENT_BLOCK_HEADS,
+            NAME_INTRODUCING,
+            NAME_MAP_HEADS,
+            NAME_VALUE_HEADS,
+            ORBITAL_END_HEADS,
+            STATE_END_HEADS,
+            TRAIT_END_HEADS,
+        ];
+        for head in sets.concat() {
             assert!(is_known_keyword(head), "{head}");
         }
     }
