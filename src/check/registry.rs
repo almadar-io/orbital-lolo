@@ -408,7 +408,7 @@ fn live_lowering(path: &Path, packages: &[BehaviorPackage], want_program: bool, 
                     &crate::LowerOptions { packages: packages.to_vec(), reads: recorder.clone(), ..Default::default() },
                 )
             })
-            .map_err(|inner| crate::LoloError::Lower { path: label.clone(), inner })
+            .map_err(|inner| crate::LoloError::Lower { path: label.clone(), inner: Box::new(inner) })
     });
     let reads = recorder.end();
     LOWERING.with(|l| l.borrow_mut().remove(path));
@@ -454,7 +454,7 @@ pub fn lower_live_file(path: &Path, packages: &[BehaviorPackage], reads: &ReadRe
                 .map_err(|e| crate::LoloError::Io { path: label.clone(), message: e.to_string() })?;
             let ast = crate::traced_parse(&source, &label)?;
             crate::lower::lower_to_orb_with_prior_with(&ast, None, &crate::LowerOptions { packages: packages.to_vec(), reads: reads.clone(), ..Default::default() })
-                .map_err(|inner| crate::LoloError::Lower { path: label, inner })
+                .map_err(|inner| crate::LoloError::Lower { path: label, inner: Box::new(inner) })
         }
     }
 }

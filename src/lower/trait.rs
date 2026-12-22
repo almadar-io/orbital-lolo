@@ -445,7 +445,7 @@ pub(crate) fn lower_trait_reference(
             let mut flat: Vec<String> = Vec::with_capacity(1 + ann.type_args.len());
             flat.push(ann.type_name.clone());
             flat.extend(ann.type_args.iter().cloned());
-            if flat.len() % 2 != 0 {
+            if !flat.len().is_multiple_of(2) {
                 return Err(LowerError::OddTypeArgCount {
                     trait_name: t.name.clone(),
                     args: flat,
@@ -467,7 +467,7 @@ pub(crate) fn lower_trait_reference(
     Ok(TraitReference::Reference {
         reference: Some(ref_data.reference.clone()),
         ref_id: None,
-        binding: TraitBinding {
+        binding: Box::new(TraitBinding {
             dispatch: t.dispatch.map(lower_dispatch),
             name: Some(
                 ref_data
@@ -483,7 +483,7 @@ pub(crate) fn lower_trait_reference(
             emits_scope: overrides.emits_scope,
             type_args,
             ..Default::default()
-        },
+        }),
     })
 }
 

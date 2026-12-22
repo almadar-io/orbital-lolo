@@ -409,8 +409,10 @@ pub(super) fn alias_shapes(
     o: &CoreOrbital,
     hints: &AliasShapes,
 ) -> Result<AliasShapes, UnlowerError> {
-    let mut shapes = AliasShapes::default();
-    shapes.known_structs = o.types.iter().flat_map(|t| t.keys().cloned()).collect();
+    let mut shapes = AliasShapes {
+        known_structs: o.types.iter().flat_map(|t| t.keys().cloned()).collect(),
+        ..Default::default()
+    };
     for e in std::iter::once(&o.entity).chain(o.auxiliary_entities.iter().flatten()) {
         if let EntityRef::Inline(def) = e {
             for f in &def.fields {

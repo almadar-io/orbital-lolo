@@ -150,7 +150,7 @@ fn an_unknown_member_on_a_live_package_behavior_is_a_hard_error() {
     let source = using_lolo("almadar-behaviors/fake-test-widget", "NotReal");
     let err = lower_error(&source, &options);
     assert!(
-        matches!(&err, LowerError::UnknownTraitRef { member, .. } if member == "NotReal"),
+        matches!(&err, LowerError::UnknownTraitRef(d) if d.member == "NotReal"),
         "expected UnknownTraitRef naming NotReal, got {err}"
     );
 }
@@ -177,8 +177,8 @@ fn an_unknown_trait_error_lists_the_traits_the_behavior_declares() {
         &options,
     );
     assert!(
-        matches!(&err, LowerError::UnknownTraitRef { declares, .. }
-            if declares == &["Basic".to_string(), "Other".to_string()]),
+        matches!(&err, LowerError::UnknownTraitRef(d)
+            if d.declares == ["Basic".to_string(), "Other".to_string()]),
         "expected the declared traits in name order, got {err}"
     );
     assert!(
@@ -196,15 +196,15 @@ fn an_unknown_trait_error_names_the_installed_behavior_that_declares_it() {
 
     let err = lower_error(&using_lolo("almadar-behaviors/fake-test-widget", "BandRender"), &options);
     assert!(
-        matches!(&err, LowerError::UnknownTraitRef { declared_by, .. }
-            if declared_by == &["almadar-behaviors/fake-test-band".to_string()]),
+        matches!(&err, LowerError::UnknownTraitRef(d)
+            if d.declared_by == ["almadar-behaviors/fake-test-band".to_string()]),
         "expected the behavior that declares BandRender, got {err}"
     );
     assert!(err.to_string().contains("BandRender is declared by almadar-behaviors/fake-test-band"), "got {err}");
 
     let control = lower_error(&using_lolo("almadar-behaviors/fake-test-widget", "NotReal"), &options);
     assert!(
-        matches!(&control, LowerError::UnknownTraitRef { declared_by, .. } if declared_by.is_empty()),
+        matches!(&control, LowerError::UnknownTraitRef(d) if d.declared_by.is_empty()),
         "control: a trait no installed behavior declares names none, got {control}"
     );
     assert!(control.to_string().contains("check the name with `orb reference`"), "got {control}");
@@ -275,8 +275,8 @@ fn an_installed_std_package_is_authoritative_with_no_fallback() {
     let source = using_lolo("std/behaviors/std-modal", "ModalRecordModal");
     let err = lower_error(&source, &options);
     assert!(
-        matches!(&err, LowerError::UnknownTraitRef { member, behavior, .. }
-            if member == "ModalRecordModal" && behavior == "std-modal"),
+        matches!(&err, LowerError::UnknownTraitRef(d)
+            if d.member == "ModalRecordModal" && d.behavior == "std-modal"),
         "expected UnknownTraitRef against the INSTALLED std-modal, got {err}"
     );
 }

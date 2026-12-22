@@ -15,7 +15,7 @@ pub(crate) fn lower_page_decl(p: &Page) -> Result<PageRef, LowerError> {
                     .map(|name| TraitReference::Reference {
                         reference: Some(name.clone()),
                         ref_id: None,
-                        binding: TraitBinding::default(),
+                        binding: Box::new(TraitBinding::default()),
                     })
                     .collect(),
             )
@@ -139,7 +139,7 @@ pub(crate) fn lower_page(p: &Page) -> Result<PageRef, LowerError> {
                 .map(|name| TraitReference::Reference {
                     reference: Some(name.clone()),
                     ref_id: None,
-                    binding: TraitBinding::default(),
+                    binding: Box::new(TraitBinding::default()),
                 })
                 .collect(),
         ),

@@ -609,15 +609,8 @@ pub enum LowerError {
     /// the binding carries a collection, or (for an `entity`-kind prop) a row
     /// of another entity. `orbital_core::type_compat::record_prop_binding_mismatch`
     /// owns the rule; the compiler's L2 binding check applies the same one.
-    #[error("trait {trait_name:?}: `{pattern}.{prop}` takes a single {expected} record but `{binding}` is {actual} — bind one row of the trait's entity (a by-id fetch result, or the selected row)")]
-    RenderPropNotARecord {
-        trait_name: String,
-        pattern: String,
-        prop: String,
-        binding: String,
-        expected: String,
-        actual: String,
-    },
+    #[error("{0}")]
+    RenderPropNotARecord(Box<RenderPropNotARecordDetail>),
 
     /// Trait reads `@entity.<field>` in render-ui / a guard / an effect but
     /// no transition runs `(set @entity.<field> <value>)`. Per the
@@ -660,18 +653,8 @@ pub enum LowerError {
     /// validator rejects post-resolve. Carries the dispatching trait
     /// (`origin_orbital` / `origin_trait`), the declared source
     /// (`source_orbital` / `source_trait`), and the event name.
-    #[error(
-        "listens entry in {origin_orbital:?}.{origin_trait:?} references \
-         source {source_orbital:?}.{source_trait:?} event {event:?} which is \
-         not declared on the source trait"
-    )]
-    ListenSourceUnresolved {
-        origin_orbital: String,
-        origin_trait: String,
-        source_orbital: String,
-        source_trait: String,
-        event: String,
-    },
+    #[error("{0}")]
+    ListenSourceUnresolved(Box<ListenSourceUnresolvedDetail>),
 
     /// A trait's own `config { key : T = @config.key }` declaration
     /// defaults to itself — resolving the key would recurse forever.
@@ -707,17 +690,8 @@ pub enum LowerError {
     /// validator catches the same case post-resolve, but landing it at
     /// parse means the author sees the error in their editor the moment
     /// they save, not on the next `orbital validate` run.
-    #[error(
-        "emit {event:?} in {orbital:?}.{trait_name:?} is missing required payload field \
-         {field:?} (declared as {expected_type})"
-    )]
-    EmitPayloadMissingRequired {
-        orbital: String,
-        trait_name: String,
-        event: String,
-        field: String,
-        expected_type: String,
-    },
+    #[error("{0}")]
+    EmitPayloadMissingRequired(Box<EmitPayloadMissingRequiredDetail>),
 
     /// `(emit EVT { field: ... })` literal payload includes a field NOT
     /// in the trait's declared `emits { EVT { ... } }` block. Catches
@@ -740,18 +714,8 @@ pub enum LowerError {
     /// declared `field_type` on the event's payload schema. Bindings
     /// (`@payload.X`, `@entity.X`, etc.) are skipped — those are typed by
     /// the binding-resolver and reported separately.
-    #[error(
-        "emit {event:?} in {orbital:?}.{trait_name:?} field {field:?} is declared as \
-         {declared:?} but the literal value has type {actual:?}"
-    )]
-    EmitPayloadFieldTypeMismatch {
-        orbital: String,
-        trait_name: String,
-        event: String,
-        field: String,
-        declared: String,
-        actual: String,
-    },
+    #[error("{0}")]
+    EmitPayloadFieldTypeMismatch(Box<EmitPayloadFieldTypeMismatchDetail>),
 
     /// `(set @entity.X <value>)` value's resolved type doesn't match the
     /// linked entity's declared field type for `X`. Catches the foot-gun
@@ -772,21 +736,8 @@ pub enum LowerError {
     ///
     /// Cross-orbital bindings (`@payload.<F>` whose F is declared on a
     /// listened-from-other-orbital event) defer to the L2 validator.
-    #[error(
-        "(set @entity.{field}): expected {expected_type} (entity field type on {orbital:?}.{trait_name:?}'s linked entity) \
-         but got {actual_type} (from {value_source})"
-    )]
-    SetValueTypeMismatch {
-        orbital: String,
-        trait_name: String,
-        field: String,
-        expected_type: String,
-        actual_type: String,
-        /// Where the actual type came from — `"literal"`, `"@payload.X"`,
-        /// `"@config.X"`, `"@entity.X"`, or the operator name `"or"` / etc.
-        /// Lets authors trace the mismatch back to the binding site.
-        value_source: String,
-    },
+    #[error("{0}")]
+    SetValueTypeMismatch(Box<SetValueTypeMismatchDetail>),
 
     /// `(set @entity.<F> "literal")` assigns a string literal that is not one
     /// of the declared enum members of F (an inline `"a" | "b"` union or a
@@ -794,20 +745,8 @@ pub enum LowerError {
     /// never enforced, so an out-of-set value passed silently
     /// (Gap G-LOLO-ENUM-UNENFORCED). The optional `did you mean` names the
     /// closest declared member.
-    #[error(
-        "(set @entity.{field} {value:?}): {value:?} is not a declared member of \
-         {field}'s enum [{members}]{}",
-        suggestion.as_ref().map(|s| format!(" — did you mean {s:?}?")).unwrap_or_default()
-    )]
-    EnumValueNotMember {
-        orbital: String,
-        trait_name: String,
-        field: String,
-        value: String,
-        /// Comma-joined declared members, for the diagnostic.
-        members: String,
-        suggestion: Option<String>,
-    },
+    #[error("{0}")]
+    EnumValueNotMember(Box<EnumValueNotMemberDetail>),
 
     /// Entity name collides with a sibling trait's locally-emitted
     /// state/event union type. The TS codegen emits `type
@@ -842,21 +781,8 @@ pub enum LowerError {
     /// time from the installed package's behavior-contract slice; the
     /// compiler's inline phase would otherwise fail later with an opaque
     /// ref-resolution error.
-    #[error(
-        "trait reference {reference:?} names trait {member:?}, but behavior {behavior:?} \
-         does not declare it; {} — {}",
-        if declares.is_empty() { "it declares no traits".to_string() } else { format!("it declares {}", declares.join(", ")) },
-        if declared_by.is_empty() { "check the name with `orb reference`".to_string() } else { format!("{member} is declared by {}: if that is the behavior you meant, import it on the `uses` line", declared_by.join(", ")) }
-    )]
-    UnknownTraitRef {
-        reference: String,
-        member: String,
-        behavior: String,
-        /// The traits the behavior does declare, in name order.
-        declares: Vec<String>,
-        /// The import paths of the installed behaviors that do declare `member`, in path order.
-        declared_by: Vec<String>,
-    },
+    #[error("{0}")]
+    UnknownTraitRef(Box<UnknownTraitRefDetail>),
 
     /// `uses`-imported page reference `Alias.pages.X` names a page the imported
     /// behavior doesn't declare.
@@ -1136,20 +1062,8 @@ pub enum LowerError {
     /// an effect reads a member that variant doesn't declare. The same read
     /// in the RIGHT arm (or outside the match, where no refinement applies)
     /// is not this error.
-    #[error(
-        "ELOLO_MATCH_REFINED_MEMBER_UNKNOWN: trait {trait_name:?}: inside the {arm:?} arm of \
-         `match {scrutinee}`, `{owner}.{member}` resolves against variant {variant:?}, which \
-         has no member {member:?} (variant fields: [{fields}])"
-    )]
-    MatchRefinedMemberUnknown {
-        trait_name: String,
-        scrutinee: String,
-        arm: String,
-        owner: String,
-        member: String,
-        variant: String,
-        fields: String,
-    },
+    #[error("{0}")]
+    MatchRefinedMemberUnknown(Box<MatchRefinedMemberUnknownDetail>),
 
     /// Error from the type-system resolver. See `TypeError` for variants.
     /// Carries a span so the CLI can surface `file:line:col: …`.
@@ -1164,6 +1078,132 @@ pub enum LowerError {
         exact: bool,
         inner: Box<LowerError>,
     },
+}
+
+/// Fields of [`LowerError::RenderPropNotARecord`].
+#[derive(Debug, Clone, Error)]
+#[error("trait {trait_name:?}: `{pattern}.{prop}` takes a single {expected} record but `{binding}` is {actual} — bind one row of the trait's entity (a by-id fetch result, or the selected row)")]
+pub struct RenderPropNotARecordDetail {
+    pub trait_name: String,
+    pub pattern: String,
+    pub prop: String,
+    pub binding: String,
+    pub expected: String,
+    pub actual: String,
+}
+
+/// Fields of [`LowerError::ListenSourceUnresolved`].
+#[derive(Debug, Clone, Error)]
+#[error(
+    "listens entry in {origin_orbital:?}.{origin_trait:?} references \
+     source {source_orbital:?}.{source_trait:?} event {event:?} which is \
+     not declared on the source trait"
+)]
+pub struct ListenSourceUnresolvedDetail {
+    pub origin_orbital: String,
+    pub origin_trait: String,
+    pub source_orbital: String,
+    pub source_trait: String,
+    pub event: String,
+}
+
+/// Fields of [`LowerError::EmitPayloadMissingRequired`].
+#[derive(Debug, Clone, Error)]
+#[error(
+    "emit {event:?} in {orbital:?}.{trait_name:?} is missing required payload field \
+     {field:?} (declared as {expected_type})"
+)]
+pub struct EmitPayloadMissingRequiredDetail {
+    pub orbital: String,
+    pub trait_name: String,
+    pub event: String,
+    pub field: String,
+    pub expected_type: String,
+}
+
+/// Fields of [`LowerError::EmitPayloadFieldTypeMismatch`].
+#[derive(Debug, Clone, Error)]
+#[error(
+    "emit {event:?} in {orbital:?}.{trait_name:?} field {field:?} is declared as \
+     {declared:?} but the literal value has type {actual:?}"
+)]
+pub struct EmitPayloadFieldTypeMismatchDetail {
+    pub orbital: String,
+    pub trait_name: String,
+    pub event: String,
+    pub field: String,
+    pub declared: String,
+    pub actual: String,
+}
+
+/// Fields of [`LowerError::SetValueTypeMismatch`].
+#[derive(Debug, Clone, Error)]
+#[error(
+    "(set @entity.{field}): expected {expected_type} (entity field type on {orbital:?}.{trait_name:?}'s linked entity) \
+     but got {actual_type} (from {value_source})"
+)]
+pub struct SetValueTypeMismatchDetail {
+    pub orbital: String,
+    pub trait_name: String,
+    pub field: String,
+    pub expected_type: String,
+    pub actual_type: String,
+    /// Where the actual type came from — `"literal"`, `"@payload.X"`,
+    /// `"@config.X"`, `"@entity.X"`, or the operator name `"or"` / etc.
+    /// Lets authors trace the mismatch back to the binding site.
+    pub value_source: String,
+}
+
+/// Fields of [`LowerError::EnumValueNotMember`].
+#[derive(Debug, Clone, Error)]
+#[error(
+    "(set @entity.{field} {value:?}): {value:?} is not a declared member of \
+     {field}'s enum [{members}]{}",
+    suggestion.as_ref().map(|s| format!(" — did you mean {s:?}?")).unwrap_or_default()
+)]
+pub struct EnumValueNotMemberDetail {
+    pub orbital: String,
+    pub trait_name: String,
+    pub field: String,
+    pub value: String,
+    /// Comma-joined declared members, for the diagnostic.
+    pub members: String,
+    pub suggestion: Option<String>,
+}
+
+/// Fields of [`LowerError::UnknownTraitRef`].
+#[derive(Debug, Clone, Error)]
+#[error(
+    "trait reference {reference:?} names trait {member:?}, but behavior {behavior:?} \
+     does not declare it; {} — {}",
+    if declares.is_empty() { "it declares no traits".to_string() } else { format!("it declares {}", declares.join(", ")) },
+    if declared_by.is_empty() { "check the name with `orb reference`".to_string() } else { format!("{member} is declared by {}: if that is the behavior you meant, import it on the `uses` line", declared_by.join(", ")) }
+)]
+pub struct UnknownTraitRefDetail {
+    pub reference: String,
+    pub member: String,
+    pub behavior: String,
+    /// The traits the behavior does declare, in name order.
+    pub declares: Vec<String>,
+    /// The import paths of the installed behaviors that do declare `member`, in path order.
+    pub declared_by: Vec<String>,
+}
+
+/// Fields of [`LowerError::MatchRefinedMemberUnknown`].
+#[derive(Debug, Clone, Error)]
+#[error(
+    "ELOLO_MATCH_REFINED_MEMBER_UNKNOWN: trait {trait_name:?}: inside the {arm:?} arm of \
+     `match {scrutinee}`, `{owner}.{member}` resolves against variant {variant:?}, which \
+     has no member {member:?} (variant fields: [{fields}])"
+)]
+pub struct MatchRefinedMemberUnknownDetail {
+    pub trait_name: String,
+    pub scrutinee: String,
+    pub arm: String,
+    pub owner: String,
+    pub member: String,
+    pub variant: String,
+    pub fields: String,
 }
 
 /// Type-system errors from the `.lolo` resolver.
@@ -1425,7 +1465,7 @@ pub enum LoloError {
     Parse { path: String, inner: ParseError },
 
     #[error("{path}: {inner}")]
-    Lower { path: String, inner: LowerError },
+    Lower { path: String, inner: Box<LowerError> },
 }
 
 impl LoloError {

@@ -218,10 +218,8 @@ fn alias_conformance_mismatch_still_errors() {
     assert!(
         matches!(
             err,
-            LoloError::Lower {
-                inner: LowerError::Type(TypeError::AnnotationMismatch { .. }),
-                ..
-            }
+            LoloError::Lower { ref inner, .. }
+                if matches!(**inner, LowerError::Type(TypeError::AnnotationMismatch { .. }))
         ),
         "expected AnnotationMismatch, got {err:?}"
     );
@@ -355,10 +353,8 @@ fn unknown_declaration_default_name_is_a_lower_error() {
     assert!(
         matches!(
             err,
-            LoloError::Lower {
-                inner: LowerError::Type(TypeError::UnknownType { ref name, .. }),
-                ..
-            } if name == "NoSuchAlias"
+            LoloError::Lower { ref inner, .. }
+                if matches!(&**inner, LowerError::Type(TypeError::UnknownType { name, .. }) if name == "NoSuchAlias")
         ),
         "expected UnknownType(\"NoSuchAlias\"), got {err:?}"
     );

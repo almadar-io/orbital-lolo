@@ -94,12 +94,12 @@ pub(super) fn theme_decl(t: &ThemeRef) -> Result<ThemeDecl, UnlowerError> {
                 variants.push((name.clone(), token_maps(&v)?));
             }
             variants.sort_by(|a, b| a.0.cmp(&b.0));
-            Ok(ThemeDecl::Inline(InlineTheme {
+            Ok(ThemeDecl::Inline(Box::new(InlineTheme {
                 name: def.name.to_string(),
                 display_name: def.display_name.clone(),
                 tokens: token_maps(&tokens)?,
                 variants,
-            }))
+            })))
         }
     }
 }

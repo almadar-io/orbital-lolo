@@ -3,6 +3,19 @@
 
 use super::*;
 
+pub(crate) struct EventAnnotations {
+    pub(crate) description: Option<String>,
+    pub(crate) synonyms: Option<String>,
+    pub(crate) tier: Option<String>,
+}
+
+pub(crate) struct ConfigAnnotations {
+    label: Option<String>,
+    description: Option<String>,
+    synonyms: Option<String>,
+    tier: Option<String>,
+}
+
 impl Parser {
     pub(crate) fn parse_trait(&mut self) -> Result<Trait, ParseError> {
         let span = self.peek_span();
@@ -609,7 +622,7 @@ impl Parser {
                 if matches!(self.peek(), TokenKind::Newline) {
                     self.advance();
                 }
-                let (label, description, synonyms, tier) = self.parse_config_annotations()?;
+                let ConfigAnnotations { label, description, synonyms, tier } = self.parse_config_annotations()?;
                 ConfigField {
                     name: key,
                     type_expr,
@@ -1030,7 +1043,7 @@ impl Parser {
     /// Stops at the next event/`}`/non-annotation token.
     pub(crate) fn parse_event_annotations(
         &mut self,
-    ) -> Result<(Option<String>, Option<String>, Option<String>), ParseError> {
+    ) -> Result<EventAnnotations, ParseError> {
         let mut description = None;
         let mut synonyms = None;
         let mut tier = None;
@@ -1068,7 +1081,7 @@ impl Parser {
                 self.advance();
             }
         }
-        Ok((description, synonyms, tier))
+        Ok(EventAnnotations { description, synonyms, tier })
     }
 
     pub(crate) fn parse_emit_decl(&mut self) -> Result<Emit, ParseError> {
@@ -1102,7 +1115,7 @@ impl Parser {
         if matches!(self.peek(), TokenKind::Newline) {
             self.advance();
         }
-        let (description, synonyms, tier) = self.parse_event_annotations()?;
+        let EventAnnotations { description, synonyms, tier } = self.parse_event_annotations()?;
         Ok(Emit {
             event,
             scope,
@@ -1301,7 +1314,7 @@ impl Parser {
                 if matches!(self.peek(), TokenKind::Newline) {
                     self.advance();
                 }
-                let (description, synonyms, tier) = self.parse_event_annotations()?;
+                let EventAnnotations { description, synonyms, tier } = self.parse_event_annotations()?;
                 self.skip_newlines();
                 let guard = if self.check_ident("when") {
                     self.advance();
@@ -1420,7 +1433,7 @@ impl Parser {
                 if matches!(self.peek(), TokenKind::Newline) {
                     self.advance();
                 }
-                let (description, synonyms, tier) = self.parse_event_annotations()?;
+                let EventAnnotations { description, synonyms, tier } = self.parse_event_annotations()?;
                 Ok(Listen {
                     event: self.canon_event_name(first),
                     triggers: None,
@@ -1446,7 +1459,7 @@ impl Parser {
                 if matches!(self.peek(), TokenKind::Newline) {
                     self.advance();
                 }
-                let (description, synonyms, tier) = self.parse_event_annotations()?;
+                let EventAnnotations { description, synonyms, tier } = self.parse_event_annotations()?;
                 Ok(Listen {
                     event: self.canon_event_name(first),
                     triggers: None,
@@ -1847,8 +1860,12 @@ impl Parser {
                 if matches!(self.peek(), TokenKind::Newline) {
                     self.advance();
                 }
-                let (ann_label, ann_description, ann_synonyms, ann_tier) =
-                    self.parse_config_annotations()?;
+                let ConfigAnnotations {
+                    label: ann_label,
+                    description: ann_description,
+                    synonyms: ann_synonyms,
+                    tier: ann_tier,
+                } = self.parse_config_annotations()?;
                 if ann_label.is_some() {
                     label = ann_label;
                 }
@@ -1888,15 +1905,7 @@ impl Parser {
     /// and the call-site config parser (organism overrides).
     fn parse_config_annotations(
         &mut self,
-    ) -> Result<
-        (
-            Option<String>,
-            Option<String>,
-            Option<String>,
-            Option<String>,
-        ),
-        ParseError,
-    > {
+    ) -> Result<ConfigAnnotations, ParseError> {
         let mut label = None;
         let mut description = None;
         let mut synonyms = None;
@@ -1948,7 +1957,7 @@ impl Parser {
                 self.advance();
             }
         }
-        Ok((label, description, synonyms, tier))
+        Ok(ConfigAnnotations { label, description, synonyms, tier })
     }
 
     /// Scan forward from the current position looking for a `=` token before

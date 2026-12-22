@@ -2313,9 +2313,9 @@ mod tests {
         let ast = parse_str(src).expect("parse");
         let result = lower_to_orb(&ast);
         match result.map_err(|e| e.innermost().clone()) {
-            Err(LowerError::EmitPayloadMissingRequired { event, field, .. }) => {
-                assert_eq!(event, "DELETED");
-                assert_eq!(field, "id");
+            Err(LowerError::EmitPayloadMissingRequired(d)) => {
+                assert_eq!(d.event, "DELETED");
+                assert_eq!(d.field, "id");
             }
             other => panic!("expected EmitPayloadMissingRequired, got {:?}", other),
         }
@@ -2371,19 +2371,13 @@ mod tests {
         let ast = parse_str(src).expect("parse");
         let result = lower_to_orb(&ast);
         match result.map_err(|e| e.innermost().clone()) {
-            Err(LowerError::EmitPayloadFieldTypeMismatch {
-                event,
-                field,
-                declared,
-                actual,
-                ..
-            }) => {
-                assert_eq!(event, "DELETED");
-                assert_eq!(field, "id");
+            Err(LowerError::EmitPayloadFieldTypeMismatch(d)) => {
+                assert_eq!(d.event, "DELETED");
+                assert_eq!(d.field, "id");
                 // Declared type may be "string" or "string!" depending on
                 // how lowering normalises required markers.
-                assert!(declared == "string" || declared == "string!");
-                assert_eq!(actual, "number");
+                assert!(d.declared == "string" || d.declared == "string!");
+                assert_eq!(d.actual, "number");
             }
             other => panic!("expected EmitPayloadFieldTypeMismatch, got {:?}", other),
         }
@@ -2435,8 +2429,8 @@ mod tests {
         "#;
         let ast = parse_str(src).expect("parse");
         match lower_to_orb(&ast).map_err(|e| e.innermost().clone()) {
-            Err(LowerError::EmitPayloadFieldTypeMismatch { actual, .. }) => {
-                assert_eq!(actual, "number")
+            Err(LowerError::EmitPayloadFieldTypeMismatch(d)) => {
+                assert_eq!(d.actual, "number")
             }
             other => panic!("expected EmitPayloadFieldTypeMismatch, got {:?}", other),
         }
@@ -2526,17 +2520,11 @@ mod tests {
         let ast = parse_str(src).expect("parse");
         let result = lower_to_orb(&ast);
         match result.map_err(|e| e.innermost().clone()) {
-            Err(LowerError::SetValueTypeMismatch {
-                field,
-                expected_type,
-                actual_type,
-                value_source,
-                ..
-            }) => {
-                assert_eq!(field, "title");
-                assert_eq!(expected_type, "string");
-                assert_eq!(actual_type, "number");
-                assert_eq!(value_source, "literal");
+            Err(LowerError::SetValueTypeMismatch(d)) => {
+                assert_eq!(d.field, "title");
+                assert_eq!(d.expected_type, "string");
+                assert_eq!(d.actual_type, "number");
+                assert_eq!(d.value_source, "literal");
             }
             other => panic!("expected SetValueTypeMismatch, got {:?}", other),
         }
@@ -2567,13 +2555,9 @@ mod tests {
         assert!(lower_to_orb(&ast).is_ok(), "a cast makes a CallKey");
         let ast = parse_str(&src("\"search\"")).expect("parse");
         match lower_to_orb(&ast).map_err(|e| e.innermost().clone()) {
-            Err(LowerError::SetValueTypeMismatch {
-                expected_type,
-                actual_type,
-                ..
-            }) => {
-                assert_eq!(expected_type, "CallKey");
-                assert_eq!(actual_type, "string");
+            Err(LowerError::SetValueTypeMismatch(d)) => {
+                assert_eq!(d.expected_type, "CallKey");
+                assert_eq!(d.actual_type, "string");
             }
             other => panic!("expected SetValueTypeMismatch, got {:?}", other),
         }
@@ -2612,8 +2596,8 @@ mod tests {
         }
         let ast = parse_str(&src("true")).expect("parse");
         match lower_to_orb(&ast).map_err(|e| e.innermost().clone()) {
-            Err(LowerError::SetValueTypeMismatch { actual_type, .. }) => {
-                assert_eq!(actual_type, "boolean")
+            Err(LowerError::SetValueTypeMismatch(d)) => {
+                assert_eq!(d.actual_type, "boolean")
             }
             other => panic!("expected SetValueTypeMismatch, got {:?}", other),
         }
@@ -2783,15 +2767,10 @@ mod tests {
         "#;
         let ast = parse_str(src).expect("parse");
         match lower_to_orb(&ast).map_err(|e| e.innermost().clone()) {
-            Err(LowerError::EnumValueNotMember {
-                field,
-                value,
-                suggestion,
-                ..
-            }) => {
-                assert_eq!(field, "status");
-                assert_eq!(value, "pendng");
-                assert_eq!(suggestion.as_deref(), Some("pending"));
+            Err(LowerError::EnumValueNotMember(d)) => {
+                assert_eq!(d.field, "status");
+                assert_eq!(d.value, "pendng");
+                assert_eq!(d.suggestion.as_deref(), Some("pending"));
             }
             other => panic!("expected EnumValueNotMember, got {:?}", other),
         }
@@ -2878,17 +2857,11 @@ mod tests {
         let ast = parse_str(src).expect("parse");
         let result = lower_to_orb(&ast);
         match result.map_err(|e| e.innermost().clone()) {
-            Err(LowerError::SetValueTypeMismatch {
-                field,
-                expected_type,
-                actual_type,
-                value_source,
-                ..
-            }) => {
-                assert_eq!(field, "count");
-                assert_eq!(expected_type, "number");
-                assert_eq!(actual_type, "string");
-                assert_eq!(value_source, "@payload.count");
+            Err(LowerError::SetValueTypeMismatch(d)) => {
+                assert_eq!(d.field, "count");
+                assert_eq!(d.expected_type, "number");
+                assert_eq!(d.actual_type, "string");
+                assert_eq!(d.value_source, "@payload.count");
             }
             other => panic!("expected SetValueTypeMismatch, got {:?}", other),
         }

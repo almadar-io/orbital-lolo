@@ -295,7 +295,9 @@ impl Parser {
     pub(crate) fn record_expr_span(&mut self) {
         if self.expr_span_capture.is_some() {
             let entry = (self.expr_trail.clone(), self.peek_span());
-            self.expr_span_capture.as_mut().unwrap().push(entry);
+            if let Some(capture) = self.expr_span_capture.as_mut() {
+                capture.push(entry);
+            }
         }
     }
 
@@ -1420,7 +1422,7 @@ impl Parser {
                     fragment.dispatch = producer
                         .as_deref()
                         .and_then(|p| traits.iter().find(|t| t.name == p))
-                        .and_then(|t| t.dispatch.clone());
+                        .and_then(|t| t.dispatch);
                 }
                 traits.push(fragment);
             }
@@ -1603,12 +1605,12 @@ impl Parser {
             got: "end of theme block".to_string(),
             span,
         })?;
-        Ok(ThemeDecl::Inline(InlineTheme {
+        Ok(ThemeDecl::Inline(Box::new(InlineTheme {
             name,
             display_name,
             tokens,
             variants,
-        }))
+        })))
     }
 
     /// `{ colors { … } radii { … } spacing { … } typography { … } shadows
