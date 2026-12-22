@@ -26,14 +26,39 @@ fn doc_of(attrs: &[syn::Attribute]) -> String {
         .to_string()
 }
 
+/// `text` without its `Box<…>` wrappers: how the parser stores a node is no part of the language.
+fn unboxed(mut text: String) -> String {
+    while let Some(at) = text.find("Box<") {
+        let inner = at + "Box<".len();
+        let mut depth = 1;
+        let end = text[inner..]
+            .char_indices()
+            .find(|(_, c)| {
+                depth += match c {
+                    '<' => 1,
+                    '>' => -1,
+                    _ => 0,
+                };
+                depth == 0
+            })
+            .map(|(offset, _)| inner + offset)
+            .unwrap_or_else(|| panic!("unbalanced type {text}"));
+        text.replace_range(end..=end, "");
+        text.replace_range(at..inner, "");
+    }
+    text
+}
+
 fn type_text(ty: &syn::Type) -> String {
-    ty.to_token_stream()
+    let text = ty
+        .to_token_stream()
         .to_string()
         .replace(" < ", "<")
         .replace("< ", "<")
         .replace(" >", ">")
         .replace(" ,", ",")
-        .replace(" :: ", "::")
+        .replace(" :: ", "::");
+    unboxed(text)
 }
 
 fn field(out: &mut String, name: &str, ty: &str, doc: &str) {

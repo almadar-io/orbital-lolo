@@ -255,7 +255,7 @@ pub fn unlower(schema: &OrbitalSchema) -> Result<Program, UnlowerError> {
         global
             .known_structs
             .extend(o.types.iter().flat_map(|t| t.keys().cloned()));
-        for e in std::iter::once(&o.entity).chain(o.auxiliary_entities.iter().flatten()) {
+        for e in o.entity_refs() {
             if let orbital_core_base::schema::EntityRef::Inline(def) = e {
                 global.entities.insert(def.name.clone());
             }

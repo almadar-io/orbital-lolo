@@ -40,7 +40,7 @@ fn ticket_reply(
     schema
         .orbitals
         .iter()
-        .flat_map(|orb| std::iter::once(&orb.entity).chain(orb.auxiliary_entities.iter().flatten()))
+        .flat_map(|orb| orb.entity_refs())
         .find_map(|r| match r {
             EntityRef::Inline(def) if def.name == "TicketReply" => Some(def),
             _ => None,

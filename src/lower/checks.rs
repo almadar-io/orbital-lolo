@@ -2230,9 +2230,7 @@ pub(crate) fn check_behavior_contracts(
         // (or a compose-time `expects entity`) is absent from the map and its
         // check is skipped (compiler backstop covers it).
         let mut entity_fields_by_name: HashMap<String, HashSet<String>> = HashMap::new();
-        for ent_ref in
-            std::iter::once(&orbital.entity).chain(orbital.auxiliary_entities.iter().flatten())
-        {
+        for ent_ref in orbital.entity_refs() {
             if let EntityRef::Inline(ed) = ent_ref {
                 entity_fields_by_name.insert(
                     ed.name.clone(),

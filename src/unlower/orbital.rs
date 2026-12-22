@@ -413,7 +413,7 @@ pub(super) fn alias_shapes(
         known_structs: o.types.iter().flat_map(|t| t.keys().cloned()).collect(),
         ..Default::default()
     };
-    for e in std::iter::once(&o.entity).chain(o.auxiliary_entities.iter().flatten()) {
+    for e in o.entity_refs() {
         if let EntityRef::Inline(def) = e {
             for f in &def.fields {
                 collect_field_shapes(f, &mut shapes)?;

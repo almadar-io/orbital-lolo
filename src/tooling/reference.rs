@@ -108,6 +108,14 @@ mod tests {
     }
 
     #[test]
+    fn no_field_type_shows_how_the_parser_stores_it() {
+        let boxed: Vec<_> = constructs().iter().flat_map(|c| c.fields.iter().map(move |f| (c.name, f.ty))).filter(|(_, ty)| ty.contains("Box<")).collect();
+        assert!(boxed.is_empty(), "{boxed:?}");
+        let theme = construct("ThemeDecl").expect("the theme construct");
+        assert!(theme.fields.iter().any(|f| f.ty == "InlineTheme"), "control: the boxed node is still named");
+    }
+
+    #[test]
     fn a_struct_lists_its_fields_with_types() {
         let trait_ = construct("Trait").expect("Trait");
         assert_eq!(trait_.kind, "struct");
