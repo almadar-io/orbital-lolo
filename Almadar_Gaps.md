@@ -31,7 +31,13 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Evidence: observed.
   Validate-preventable: yes (type system).
 
-Next code: `G-ORBITAL-LOLO-017`
+Next code: `G-ORBITAL-LOLO-018`
+
+- **G-ORBITAL-LOLO-017** [mechanical] — A record member typed by an entity does not carry the entity: `struct_payload_properties` (`lower/emit_listen.rs:1253`) takes no entity table and writes `entity: None`, so the member is read as a `Reference`, and with `emits { E { wrap : { item : Item } } }` another entity's row (`emit E { wrap: { item: @payload.other } }`) is accepted, while the same value in a top-level `item : Item` is refused. Owner: orbital-lolo. Found by reading (2026-12-24); no program run. Fix: state whether a nested member is the row or its id, then stamp it from the one derivation `named_entity_fields`. Reproduction: that program, from `.lolo`. Prevention rung: (1) the `.lolo` type system.
+  Pillar: none. Severity: medium.
+  Root cause: one-off.
+  Evidence: finding.
+  Validate-preventable: yes (type system).
 
 - **G-ORBITAL-LOLO-012** [mechanical] — The `.lolo` printer writes `-0` as `0`, so a round trip changes the IR (`before=-0.0 after=0`). Seen 12-22 on `behaviors/lolo/game/platformer/atoms/cloud-orchard-clips.lolo` (`{ angle: -0, at: 1 }`), failing `unlower_round_trip::corpus_print_of_parse_is_a_fixed_point_over_every_file`, `corpus_io_behaviors_sample` and `corpus_unlower_of_lower_is_equivalent_over_every_file` (those three also fail on other files with another session's open edits). Owner: orbital-lolo (number printing). Reproduce: round-trip a config value `-0`. Prevention rung: (1) a printer unit case for negative zero.
   Pillar: none. Severity: medium.
