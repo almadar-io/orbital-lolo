@@ -25,7 +25,13 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
   Evidence: observed.
   Validate-preventable: yes (`orb validate` rule).
 
-Next code: `G-ORBITAL-LOLO-016`
+- **G-ORBITAL-LOLO-016** [mechanical] — In an orbital that extends another, a config override of an inherited trait's `MessageKey` knob loses its type: `traits { Game { config { needsKey: "ac_lives" } } }`, with `ac_lives` in the extending file's own catalogs, is refused with ORB_EMIT_PAYLOAD_FIELD_TYPE_MISMATCH ("field 'key' has value of type 'string', declared as 'MessageKey'"), and the same key is then reported ORB_I18N_KEY_UNUSED in every locale. Seen 2026-12-24 on `survival-depth(-3d).lolo` (`needsKey`) and `city-courier-depth-3d.lolo` (`echoKey`); both removed the override. Reproduce: extend an organism and override any `MessageKey` knob of an inherited trait with a new key. Workaround: declare a trait of your own that sends the text. Owner: orbital-lolo (the override literal is not typed by the knob it overrides). Related: G-CROSS-640 (the brand lost when a trait forwards an orbital-scope knob). Prevention rung: (1) type system.
+  Pillar: none. Severity: medium.
+  Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: yes (type system).
+
+Next code: `G-ORBITAL-LOLO-017`
 
 - **G-ORBITAL-LOLO-012** [mechanical] — The `.lolo` printer writes `-0` as `0`, so a round trip changes the IR (`before=-0.0 after=0`). Seen 12-22 on `behaviors/lolo/game/platformer/atoms/cloud-orchard-clips.lolo` (`{ angle: -0, at: 1 }`), failing `unlower_round_trip::corpus_print_of_parse_is_a_fixed_point_over_every_file`, `corpus_io_behaviors_sample` and `corpus_unlower_of_lower_is_equivalent_over_every_file` (those three also fail on other files with another session's open edits). Owner: orbital-lolo (number printing). Reproduce: round-trip a config value `-0`. Prevention rung: (1) a printer unit case for negative zero.
   Pillar: none. Severity: medium.
