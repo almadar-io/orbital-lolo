@@ -359,3 +359,102 @@ fn unknown_declaration_default_name_is_a_lower_error() {
         "expected UnknownType(\"NoSuchAlias\"), got {err:?}"
     );
 }
+
+// ---------------------------------------------------------------------------
+// Optional type-parameter positions: `r?` is the sentinel AND stays nullable.
+// ---------------------------------------------------------------------------
+
+const OPTIONAL_PARAM_SRC: &str = r#"
+orbital MLOptional {
+  entity KeyLookup [runtime] {
+    id : string!
+  }
+
+  entity Booking [runtime] {
+    id : string!
+  }
+
+  trait LookupRun (r : Type) -> KeyLookup {
+    config {
+      seed : r?
+    }
+    state idle {
+      INIT -> idle (fetch KeyLookup) (emit CandidateFound { request: @config.seed, plain: @config.seed })
+    }
+    emits
+      CandidateFound { request : r?, plain : r, many : [r]?, row : Booking? }
+    listens {
+      SEEDED { request : r?, many : [r]? }
+    }
+  }
+
+  page "/lookup" -> LookupRun
+}
+"#;
+
+#[test]
+fn optional_param_positions_lower_to_nullable_sentinels() {
+    let schema = parse_and_lower_str(OPTIONAL_PARAM_SRC).expect("parse_and_lower must succeed");
+    let TraitReference::Inline(trait_def) = &schema.orbitals[0].traits[0] else {
+        panic!("expected an inline trait definition");
+    };
+    let emitted = trait_def.emits.as_ref().expect("emits[]")[0].payload_schema.as_ref().expect("payloadSchema");
+    let events = trait_def.state_machine.events.as_ref().expect("events[]");
+    let heard = events
+        .iter()
+        .find(|e| e.key == "SEEDED")
+        .and_then(|e| e.payload_schema.as_ref())
+        .expect("SEEDED payload");
+
+    for payload in [emitted, heard] {
+        let request = payload.iter().find(|f| f.name == "request").unwrap();
+        assert_eq!(request.field_type, "$r");
+        assert_eq!(request.nullable, Some(true));
+        assert_ne!(request.required, Some(true));
+        let many = payload.iter().find(|f| f.name == "many").unwrap();
+        assert_eq!(many.field_type, "[$r]");
+        assert_eq!(many.nullable, Some(true));
+        assert_eq!(many.items.as_deref().expect("list element").field_type, "$r");
+    }
+
+    let seed = trait_def.config.as_ref().expect("config").get("seed").expect("seed knob");
+    assert_eq!(seed.field_type, "$r");
+    assert_eq!(seed.nullable, Some(true));
+
+    let plain = emitted.iter().find(|f| f.name == "plain").unwrap();
+    assert_eq!(plain.field_type, "$r", "control: a required-shape param is unchanged");
+    assert_eq!(plain.nullable, Some(false));
+    let row = emitted.iter().find(|f| f.name == "row").unwrap();
+    assert_eq!(row.field_type, "Booking", "control: an optional entity name is no parameter");
+    assert_eq!(row.nullable, Some(true));
+}
+
+#[test]
+fn optional_param_as_a_whole_event_alias_body_stays_nullable() {
+    let src = r#"
+type Saved (e : Entity) = Event e?
+
+orbital SavedOrbital {
+  entity Thing [runtime] {
+    id : string!
+  }
+
+  trait SavedSim -> Thing {
+    state idle {
+      INIT -> idle (fetch Thing)
+    }
+    emits
+      Saved
+  }
+
+  page "/things" -> SavedSim
+}
+"#;
+    let schema = parse_and_lower_str(src).expect("parse_and_lower must succeed");
+    let TraitReference::Inline(trait_def) = &schema.orbitals[0].traits[0] else {
+        panic!("expected an inline trait definition");
+    };
+    let payload = trait_def.emits.as_ref().expect("emits[]")[0].payload_schema.as_ref().expect("payloadSchema");
+    assert_eq!(payload[0].field_type, "$e");
+    assert_eq!(payload[0].nullable, Some(true));
+}

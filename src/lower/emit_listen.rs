@@ -834,7 +834,7 @@ pub(crate) fn type_expr_to_payload_fields(
     // the nested-field case below.
     if let Some(sentinel) = type_param_sentinel(payload, type_params) {
         return Ok(vec![PayloadField {
-            nullable: Some(false),
+            nullable: Some(matches!(payload, TypeExpr::Optional(_))),
             additional_properties: None,
             values: None,
             name: "value".to_string(),
@@ -1018,8 +1018,9 @@ pub(crate) fn named_entity_fields(
 }
 
 /// If `te` is a reference to one of `type_params` — `Named(param)` or
-/// `Array(Named(param))` — return the compiler's substitution sentinel
-/// (`"$param"` / `"[$param]"`). `None` when `type_params` is empty or `te`
+/// `Array(Named(param))`, either optionally `?` — return the compiler's substitution sentinel
+/// (`"$param"` / `"[$param]"`), which does not carry the `?`: the caller reads it off the source type. An inline
+/// `emits` does so only for fields written in its block, so a `...Alias` member there lowers non-null. `None` when `type_params` is empty or `te`
 /// doesn't reference any of them. Shared by both type-parameter mechanisms:
 /// a `type X (E : Entity) = ...` alias's own single param (Increment 3-I,
 /// callers pass a one-element slice) and a trait's own `(V : Type, ...)`
@@ -1032,7 +1033,7 @@ pub(crate) fn type_param_sentinel(te: &TypeExpr, type_params: &[&str]) -> Option
     if type_params.is_empty() {
         return None;
     }
-    match te {
+    match strip_optional(te) {
         TypeExpr::Named(n) if type_params.contains(&n.as_str()) => Some(format!("${n}")),
         TypeExpr::Array(inner) => match inner.as_ref() {
             TypeExpr::Named(n) if type_params.contains(&n.as_str()) => Some(format!("[${n}]")),
