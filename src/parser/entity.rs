@@ -283,8 +283,8 @@ impl Parser {
     ) -> Result<(), ParseError> {
         let directive_span = self.peek_span();
         self.advance();
-        // `@create server` names who else may create (a program-session step); a `@create` predicate beside it
-        // still governs every viewer step, so those two never collide.
+        // `@create server` beside a `@create` predicate: a viewer step is refused, a program step is judged by
+        // the predicate, so those two never collide.
         let duplicate_of = |access: &ExpectedAccess, adding_server: bool, adding_predicate: bool| {
             let server_pairs_with_predicate = name == "create" && (adding_server || adding_predicate);
             access.access_waivers.iter().any(|(op, _)| {

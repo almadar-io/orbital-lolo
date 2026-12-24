@@ -7,7 +7,25 @@ Every open gap this repo owns lives here. This file is the source of truth; the 
 - **Codes:** new gaps use this repo's prefix `G-ORBITAL-LOLO-`. Take the "Next code" below, then bump it in the same edit. Codes are never reused or renamed.
 - **Close by deleting.** Remove the entry in the same commit as the fix.
 
-Next code: `G-ORBITAL-LOLO-013`
+- **G-ORBITAL-LOLO-013** [mechanical] — An orbital that extends another and overrides the `listens` of two of its traits that listen to each other (`traits { Menu { listens {…} } Game { listens {…} } }`, each naming the other) validates 0/0 but the page is dead: no boot event reaches any trait, nothing is logged in the browser or the server. Overriding either one alone works. Seen 2026-12-24 on the 3D board of Canyon Colony (`game/strategy/organisms/space-base-depth-3d.lolo` over `space-base-flat`); found by bisecting, the cause is not looked into (the extended trait is renamed `<Orbital>Game`, so a source name bound before the rename is the first suspect). Worked around with one orbital-level `listens` route instead of the second override. Owner: orbital-lolo (extension lowering), or orbital-core if the lowered routes are right. Prevention rung: (2) every lowered listen source must name a mounted trait; a lowering case with two crossed overrides.
+  Pillar: none. Severity: medium.
+  Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: yes (`orb validate` rule).
+
+- **G-ORBITAL-LOLO-014** [mechanical] — A lambda parameter named `item` loses its type: `(array/filter @land (fn item (< (default @item.groundX 0) 1)))` over a declared `[C3Actor]` is refused with ORB_X_OPERATOR_ARG_UNDETERMINED on `item.groundX` and ORB_X_OPERATOR_ARG_TYPE_MISMATCH on the enclosing typed `let`; the same line with the parameter renamed validates 0/0. Seen 2026-12-24 on `game/adventure/atoms/coral-charter-3d-scene.lolo`; the message never names the parameter, so the cause reads as a missing annotation. The likely cause (a reserved binding root called `item` shadowing the parameter) is not looked into. Prevention rung: (1), a parameter that shadows a reserved root is either typed as the parameter or refused by name.
+  Pillar: none. Severity: medium.
+  Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: yes (type system).
+
+- **G-ORBITAL-LOLO-015** [mechanical] — In an orbital that extends another, a wire from a newly declared trait into an inherited one can be lost without a word when it is written in the inherited trait's own override (`traits { Stat { listens { StatChip.RASM_PLACE -> RASM_PLACE } } }`): the file validates 0/0 and the text never paints. Dropping that `listens` override and stating the wire at orbital level (`listens { StatChip.RASM_PLACE -> Stat.RASM_PLACE }`) works; moving only the wire and keeping the override does not (arcade hall stayed empty), so the replaced list itself is at fault. Cause found 2026-12-24 by reading the served program: inside `traits { X { listens { … } } }` a source that belongs to the inherited page frame and is written by its short name (`Surface.RASM_BOOT`, `Theme.RASM_THEME`, `Trend.RASM_TREND`) resolves to nothing and the wire is dropped without a finding, because the frame's traits reach the extending orbital as `<UpstreamOrbital>Surface`. The upstream file itself writes the short name, so copying its list is the natural mistake. Written in full (`GraveyardWatchBoardOrbitalSurface.RASM_BOOT -> RASM_BOOT`) the wire is there. 206 such wires were lost on 31 of the 34 depth and 3D boards under `game/`: no boot event for the game trait (empty title, "Level 1" for every level name), no theme for a text (nothing painted), no keyboard. All were rewritten; other extending orbitals in the tree are not swept. Probably the cause of G-ORBITAL-LOLO-013 as well (its lost boot event is the same wire). Prevention rung: (2) a `listens` source in a trait override that names no trait of the composed orbital is refused, with the full name in the hint, as `ORB_O_TRAITS_UNKNOWN_TRAIT` already does for the `traits {}` key.
+  Pillar: none. Severity: medium.
+  Root cause: one-off.
+  Evidence: observed.
+  Validate-preventable: yes (`orb validate` rule).
+
+Next code: `G-ORBITAL-LOLO-016`
 
 - **G-ORBITAL-LOLO-012** [mechanical] — The `.lolo` printer writes `-0` as `0`, so a round trip changes the IR (`before=-0.0 after=0`). Seen 12-22 on `behaviors/lolo/game/platformer/atoms/cloud-orchard-clips.lolo` (`{ angle: -0, at: 1 }`), failing `unlower_round_trip::corpus_print_of_parse_is_a_fixed_point_over_every_file`, `corpus_io_behaviors_sample` and `corpus_unlower_of_lower_is_equivalent_over_every_file` (those three also fail on other files with another session's open edits). Owner: orbital-lolo (number printing). Reproduce: round-trip a config value `-0`. Prevention rung: (1) a printer unit case for negative zero.
   Pillar: none. Severity: medium.
